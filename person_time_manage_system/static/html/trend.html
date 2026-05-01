@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="google-signin-client_id"
       content="391935852788-6vv1p6vc385smv2dhkldf86nql7de6ol.apps.googleusercontent.com">
-    <title>时间趋势分析 - 个人时间管理系统</title>
+    <title>趋势分析 - 个人时间管理系统</title>
     <link rel="shortcut icon" href="./favicon.ico">
     <link rel="stylesheet" href="/static/styles/common.css">
     <link rel="stylesheet" type="text/css" href="/static/styles/bootstrap.min.css" />
@@ -28,7 +28,7 @@
         <ul>
             <li><i class="nav_1"></i><a href="/weeksum">每周概况</a> </li>
             <li><i class="nav_2"></i><a href="/monthlySum">每月概况</a> </li>
-            <li><i class="nav_2"></i><a href="/yearlySum">每年概况</a> </li>
+            <li><i class="nav_3"></i><a href="/yearlySum">每年概况</a> </li>
             <li><i class="nav_1"></i><a href="/analysis">多维度分析</a> </li>
             <li class="nav_active"><i class="nav_2"></i><a href="/trend">趋势分析</a> </li>
             <li><i class="nav_2"></i><a href="/efficiency">效率评估</a> </li>
@@ -50,17 +50,45 @@
     <div class="con_div">
         <div class="con_div_text left">
             <div class="con_div_text01 left">
-                <label>时间粒度：</label>
-                <select id="freq_select" class="form-control" style="width:120px;display:inline;">
+                <img src="/static/images/info_1.png" class="left text01_img"/>
+                <div class="left text01_div">
+                    <p>时间频率</p>
+                    <p id="id_freq" class="sky">按周</p>
+                </div>
+            </div>
+            <div class="con_div_text01 right">
+                <img src="/static/images/info_2.png" class="left text01_img"/>
+                <div class="left text01_div">
+                    <p>分析类别</p>
+                    <p id="id_category" class="sky">学习</p>
+                </div>
+            </div>
+        </div>
+        <div class="con_div_text left">
+            <div class="con_div_text01 left">
+                <img src="/static/images/info_7.png" class="left text01_img"/>
+                <div class="left text01_div">
+                    <p>开始日期</p>
+                    <p id="id_start" class="org">--</p>
+                </div>
+            </div>
+            <div class="con_div_text01 right">
+                <img src="/static/images/info_8.png" class="left text01_img"/>
+                <div class="left text01_div">
+                    <p>结束日期</p>
+                    <p id="id_end" class="org">--</p>
+                </div>
+            </div>
+        </div>
+        <div class="con_div_text left" style="background-color: #04425f; padding: 10px;">
+            <div style="margin-left: 2%;">
+                <label style="color:#fff; margin-right: 10px;">频率:</label>
+                <select id="freq_select" style="width:80px; padding: 3px;">
                     <option value="week">按周</option>
                     <option value="month" selected>按月</option>
-                    <option value="year">按年</option>
                 </select>
-            </div>
-            <div class="con_div_text01 left">
-                <label>分析类别：</label>
-                <select id="category_select" class="form-control" style="width:120px;display:inline;">
-                    <option value="all">所有类别</option>
+                <label style="color:#fff; margin-left: 20px; margin-right: 10px;">类别:</label>
+                <select id="category_select" style="width:80px; padding: 3px;">
                     <option value="学习">学习</option>
                     <option value="工作">工作</option>
                     <option value="睡觉">睡觉</option>
@@ -68,40 +96,66 @@
                     <option value="娱乐">娱乐</option>
                     <option value="杂">其他</option>
                 </select>
-            </div>
-            <div class="con_div_text01 left">
-                <label>开始日期：</label>
-                <input type="text" id="start_date" class="form-control" style="width:120px;display:inline;">
-            </div>
-            <div class="con_div_text01 left">
-                <label>结束日期：</label>
-                <input type="text" id="end_date" class="form-control" style="width:120px;display:inline;">
-            </div>
-            <div class="con_div_text01 left">
-                <button id="btn_query" class="btn btn-primary">查询趋势</button>
+                <label style="color:#fff; margin-left: 20px; margin-right: 10px;">开始:</label>
+                <input type="text" id="start_date" style="width:100px; padding: 3px;">
+                <label style="color:#fff; margin-left: 10px; margin-right: 10px;">结束:</label>
+                <input type="text" id="end_date" style="width:100px; padding: 3px;">
+                <button id="btn_query" style="margin-left: 20px; padding: 3px 15px; background-color: #4b8df8; color: #fff; border: none; cursor: pointer;">查询</button>
             </div>
         </div>
     </div>
 
     <div class="div_any">
-        <div class="div_any_child">
-            <div class="div_any_title"><img src="/static/images/title_1.png">类别时间趋势</div>
-            <div id="chart_trend" style="width:100%;height:450px;"></div>
+        <div class="div_any02 left">
+            <div class="div_any_child div_height">
+                <div class="div_any_title any_title_width"><img src="/static/images/title_0.png">单类别趋势图</div>
+                <div id="chart_category_trend" style="width:97.5%;height:95%;display: inline-block;padding-left: 1.25%;padding-top:2.2%"></div>
+            </div>
+        </div>
+        <div class="right div_any01">
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_3.png">趋势分析结论</div>
+                <div class="table_p" style="height: 96%;margin-top: 20px;">
+                      <table>
+                          <thead><tr>
+                              <th>指标</th>
+                              <th>数值</th>
+                          </tr>
+                          </thead>
+                          <tbody id="trend_summary">
+                          </tbody>
+                     </table>
+                 </div>
+            </div>
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_1.png">周期详情</div>
+                <div class="table_p" style="height: 96%;margin-top: 20px;">
+                      <table>
+                          <thead><tr>
+                              <th>周期</th>
+                              <th>时长(小时)</th>
+                              <th>记录次数</th>
+                          </tr>
+                          </thead>
+                          <tbody id="trend_detail">
+                          </tbody>
+                     </table>
+                 </div>
+            </div>
         </div>
     </div>
 
-    <div class="div_any" style="margin-top:20px;">
-        <div class="left div_any01" style="width:48%;">
+    <div class="div_any">
+        <div class="left div_any01">
             <div class="div_any_child">
-                <div class="div_any_title"><img src="/static/images/title_2.png">类别堆叠趋势</div>
-                <div id="chart_stack" style="width:100%;height:400px;"></div>
+                <div class="div_any_title"><img src="/static/images/title_5.png">堆叠趋势图</div>
+                <p id="chart_stacked" class="p_chart"></p>
             </div>
         </div>
-        <div class="right div_any01" style="width:48%;">
-            <div class="div_any_child">
-                <div class="div_any_title"><img src="/static/images/title_3.png">趋势分析摘要</div>
-                <div id="trend_summary" style="padding:20px;">
-                </div>
+        <div class="div_any02 left">
+            <div class="div_any_child div_height">
+                <div class="div_any_title any_title_width"><img src="/static/images/title_6.png">所有类别趋势</div>
+                <div id="chart_all_trend" style="width:97.5%;height:95%;display: inline-block;padding-left: 1.25%;padding-top:2.2%"></div>
             </div>
         </div>
     </div>
@@ -112,7 +166,7 @@
     window.onresize=function(){
     setTimeout(function(){
 
-        var ids = ["chart_trend", "chart_stack"]
+        var ids = ["chart_category_trend", "chart_stacked", "chart_all_trend"]
         for (var i=0;i<ids.length;i++)
         {
             myChart = echarts.init(document.getElementById(ids[i]))

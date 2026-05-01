@@ -1,9 +1,5 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-# @Time : 2026-05-01
-# @Author : Time Analysis System
-# @File : AnalysisTools.py
-# @Software: PyCharm
 
 from datetime import datetime, timedelta
 import pandas as pd
@@ -30,84 +26,67 @@ class MultiDimensionAnalysis:
         details_df = SqlTools.get_everyday_cache_df(self.user_id, start_date, end_date)
         
         if details_df is None or details_df.empty:
-            return {}
+            return {'periods': [], 'categories': [], 'total': {}}
+        
+        return self._aggregate_by_freq(details_df, freq)
+
+    def _aggregate_by_freq(self, df, freq):
+        """按指定频率聚合数据"""
+        if df.empty:
+            return {'periods': [], 'categories': [], 'total': {}}
         
         if freq == 'day':
-            return self._group_by_day(details_df)
+            df['period'] = df['date_str']
         elif freq == 'week':
-            return self._group_by_week(details_df)
+            df['period'] = df['week_start_str']
         elif freq == 'month':
-            return self._group_by_month(details_df)
+            df['period'] = df['month_str']
         elif freq == 'year':
-            return self._group_by_year(details_df)
+            df['period'] = df['year_str']
         else:
-            return {}
-
-    def _group_by_day(self, df):
-        """按天分组"""
-        result = {}
-        grouped = df.groupby(['date_str', 'category'])
+            df['period'] = df['date_str']
         
-        for (date_str, category), group in grouped:
-            if date_str not in result:
-                result[date_str] = {}
-            result[date_str][category] = {
-                'minutes': int(group['during'].sum()),
-                'hours': round(group['during'].sum() / 60, 2),
-                'count': int(group['nums'].sum())
-            }
+        grouped = df.groupby(['period', 'category']).agg({
+            'during': 'sum',
+            'nums': 'sum'
+        }).reset_index()
         
-        return result
-
-    def _group_by_week(self, df):
-        """按周分组"""
-        result = {}
-        df['week_key'] = df['week_start_str'] + '~' + df['week_end_str']
-        grouped = df.groupby(['week_key', 'week_start_str', 'week_end_str', 'category'])
+        periods = sorted(grouped['period'].unique().tolist())
+        categories = sorted(grouped['category'].unique().tolist())
         
-        for (week_key, week_start, week_end, category), group in grouped:
-            if week_key not in result:
-                result[week_key] = {
-                    'week_start': week_start,
-                    'week_end': week_end,
-                    'categories': {}
-                }
-            result[week_key]['categories'][category] = {
-                'minutes': int(group['during'].sum()),
-                'hours': round(group['during'].sum() / 60, 2),
-                'count': int(group['nums'].sum())
-            }
+        result = {
+            'periods': periods,
+            'categories': categories,
+            'data': {},
+            'total': {}
+        }
         
-        return result
-
-    def _group_by_month(self, df):
-        """按月分组"""
-        result = {}
-        grouped = df.groupby(['month_str', 'category'])
+        for category in categories:
+            result['data'][category] = []
+            for period in periods:
+                mask = (grouped['period'] == period) & (grouped['category'] == category)
+                if mask.any():
+                    minutes = int(grouped[mask]['during'].iloc[0])
+                    count = int(grouped[mask]['nums'].iloc[0])
+                else:
+                    minutes = 0
+                    count = 0
+                result['data'][category].append({
+                    'minutes': minutes,
+                    'hours': round(minutes / 60, 2),
+                    'count': count
+                })
         
-        for (month_str, category), group in grouped:
-            if month_str not in result:
-                result[month_str] = {}
-            result[month_str][category] = {
-                'minutes': int(group['during'].sum()),
-                'hours': round(group['during'].sum() / 60, 2),
-                'count': int(group['nums'].sum())
-            }
+        total_by_category = df.groupby('category').agg({
+            'during': 'sum',
+            'nums': 'sum'
+        }).reset_index()
         
-        return result
-
-    def _group_by_year(self, df):
-        """按年分组"""
-        result = {}
-        grouped = df.groupby(['year_str', 'category'])
-        
-        for (year_str, category), group in grouped:
-            if year_str not in result:
-                result[year_str] = {}
-            result[year_str][category] = {
-                'minutes': int(group['during'].sum()),
-                'hours': round(group['during'].sum() / 60, 2),
-                'count': int(group['nums'].sum())
+        for _, row in total_by_category.iterrows():
+            result['total'][row['category']] = {
+                'minutes': int(row['during']),
+                'hours': round(row['during'] / 60, 2),
+                'count': int(row['nums'])
             }
         
         return result
@@ -120,73 +99,47 @@ class MultiDimensionAnalysis:
         period1_data = self.get_time_distribution(period1_start, period1_end, freq)
         period2_data = self.get_time_distribution(period2_start, period2_end, freq)
         
-        all_categories = set()
-        for period_data in [period1_data, period2_data]:
-            for date_key, categories in period_data.items():
-                if isinstance(categories, dict):
-                    if 'categories' in categories:
-                        all_categories.update(categories['categories'].keys())
-                    else:
-                        all_categories.update(categories.keys())
+        all_categories = set(period1_data.get('total', {}).keys())
+        all_categories.update(period2_data.get('total', {}).keys())
+        all_categories = sorted(list(all_categories))
         
         comparison = {
             'period1': {
                 'start': period1_start,
                 'end': period1_end,
-                'data': period1_data
+                'total': period1_data.get('total', {})
             },
             'period2': {
                 'start': period2_start,
                 'end': period2_end,
-                'data': period2_data
+                'total': period2_data.get('total', {})
             },
-            'categories': list(all_categories),
-            'summary': self._calculate_comparison_summary(period1_data, period2_data, all_categories)
+            'categories': all_categories,
+            'summary': {}
         }
         
-        return comparison
-
-    def _calculate_comparison_summary(self, data1, data2, categories):
-        """计算对比摘要"""
-        summary = {}
-        
-        for category in categories:
-            total1 = 0
-            total2 = 0
+        for category in all_categories:
+            p1_total = period1_data.get('total', {}).get(category, {'minutes': 0, 'hours': 0})
+            p2_total = period2_data.get('total', {}).get(category, {'minutes': 0, 'hours': 0})
             
-            for date_key, cat_data in data1.items():
-                if isinstance(cat_data, dict):
-                    if 'categories' in cat_data:
-                        if category in cat_data['categories']:
-                            total1 += cat_data['categories'][category]['minutes']
-                    else:
-                        if category in cat_data:
-                            total1 += cat_data[category]['minutes']
+            p1_minutes = p1_total.get('minutes', 0)
+            p2_minutes = p2_total.get('minutes', 0)
             
-            for date_key, cat_data in data2.items():
-                if isinstance(cat_data, dict):
-                    if 'categories' in cat_data:
-                        if category in cat_data['categories']:
-                            total2 += cat_data['categories'][category]['minutes']
-                    else:
-                        if category in cat_data:
-                            total2 += cat_data[category]['minutes']
-            
-            if total1 > 0:
-                change_percent = round((total2 - total1) / total1 * 100, 2)
+            if p1_minutes > 0:
+                change_percent = round((p2_minutes - p1_minutes) / p1_minutes * 100, 2)
             else:
-                change_percent = 0 if total2 == 0 else 100
+                change_percent = 100 if p2_minutes > 0 else 0
             
-            summary[category] = {
-                'period1_minutes': total1,
-                'period1_hours': round(total1 / 60, 2),
-                'period2_minutes': total2,
-                'period2_hours': round(total2 / 60, 2),
-                'change_minutes': total2 - total1,
+            comparison['summary'][category] = {
+                'period1_minutes': p1_minutes,
+                'period1_hours': round(p1_minutes / 60, 2),
+                'period2_minutes': p2_minutes,
+                'period2_hours': round(p2_minutes / 60, 2),
+                'change_minutes': p2_minutes - p1_minutes,
                 'change_percent': change_percent
             }
         
-        return summary
+        return comparison
 
 
 class TrendAnalysis:
@@ -201,21 +154,16 @@ class TrendAnalysis:
     def get_category_trend(self, category, start_date, end_date, freq='month'):
         """
         获取某一类别的时间趋势
-        :param category: 类别名称
-        :param start_date: 开始日期
-        :param end_date: 结束日期
-        :param freq: 时间频率 'week', 'month', 'year'
-        :return: 趋势数据
         """
         details_df = SqlTools.get_everyday_cache_df(self.user_id, start_date, end_date)
         
         if details_df is None or details_df.empty:
-            return {}
+            return {'category': category, 'freq': freq, 'periods': [], 'minutes': [], 'hours': [], 'counts': []}
         
         category_df = details_df[details_df['category'] == category]
         
         if category_df.empty:
-            return {}
+            return {'category': category, 'freq': freq, 'periods': [], 'minutes': [], 'hours': [], 'counts': []}
         
         if freq == 'week':
             category_df['period'] = category_df['week_start_str']
@@ -253,12 +201,6 @@ class TrendAnalysis:
                     'change_percent': round((last_val - first_val) / first_val * 100, 2),
                     'change_minutes': last_val - first_val
                 }
-            else:
-                trend_data['overall_trend'] = {
-                    'direction': 'up' if last_val > 0 else 'stable',
-                    'change_percent': 100 if last_val > 0 else 0,
-                    'change_minutes': last_val
-                }
         
         return trend_data
 
@@ -269,21 +211,21 @@ class TrendAnalysis:
         details_df = SqlTools.get_everyday_cache_df(self.user_id, start_date, end_date)
         
         if details_df is None or details_df.empty:
-            return {}
+            return {'freq': freq, 'start_date': start_date, 'end_date': end_date, 'categories': []}
         
-        categories = details_df['category'].unique().tolist()
+        categories = sorted(details_df['category'].unique().tolist())
         
         all_trends = {
             'freq': freq,
             'start_date': start_date,
             'end_date': end_date,
-            'categories': {}
+            'categories': categories,
+            'data': {}
         }
         
         for category in categories:
             trend = self.get_category_trend(category, start_date, end_date, freq)
-            if trend:
-                all_trends['categories'][category] = trend
+            all_trends['data'][category] = trend
         
         return all_trends
 
@@ -294,7 +236,7 @@ class TrendAnalysis:
         details_df = SqlTools.get_everyday_cache_df(self.user_id, start_date, end_date)
         
         if details_df is None or details_df.empty:
-            return {}
+            return {'freq': freq, 'start_date': start_date, 'end_date': end_date, 'periods': [], 'categories': []}
         
         if freq == 'week':
             details_df['period'] = details_df['week_start_str']
@@ -315,20 +257,22 @@ class TrendAnalysis:
         
         pivot = pivot.sort_values('period')
         
+        categories = [col for col in pivot.columns if col != 'period']
+        
         result = {
             'freq': freq,
             'start_date': start_date,
             'end_date': end_date,
             'periods': pivot['period'].tolist(),
-            'categories': {}
+            'categories': categories,
+            'data': {}
         }
         
-        for col in pivot.columns:
-            if col != 'period':
-                result['categories'][col] = {
-                    'minutes': pivot[col].astype(int).tolist(),
-                    'hours': (pivot[col] / 60).round(2).tolist()
-                }
+        for col in categories:
+            result['data'][col] = {
+                'minutes': pivot[col].astype(int).tolist(),
+                'hours': (pivot[col] / 60).round(2).tolist()
+            }
         
         return result
 
@@ -353,37 +297,37 @@ class EfficiencyAnalysis:
         if details_df is None or details_df.empty:
             return {}
         
-        total_minutes = details_df['during'].sum()
+        total_minutes = int(details_df['during'].sum())
         
         if total_minutes == 0:
             return {}
         
-        focus_minutes = details_df[details_df['category'].isin(self.focus_categories)]['during'].sum()
-        rest_minutes = details_df[details_df['category'].isin(self.rest_categories)]['during'].sum()
+        focus_minutes = int(details_df[details_df['category'].isin(self.focus_categories)]['during'].sum())
+        rest_minutes = int(details_df[details_df['category'].isin(self.rest_categories)]['during'].sum())
         other_minutes = total_minutes - focus_minutes - rest_minutes
         
-        session_counts = self._analyze_session_pattern(details_df)
+        session_analysis = self._analyze_session_pattern(details_df)
         
         efficiency = {
             'date': date_str,
-            'total_minutes': int(total_minutes),
+            'total_minutes': total_minutes,
             'total_hours': round(total_minutes / 60, 2),
             'focus': {
-                'minutes': int(focus_minutes),
+                'minutes': focus_minutes,
                 'hours': round(focus_minutes / 60, 2),
-                'percent': round(focus_minutes / total_minutes * 100, 2)
+                'percent': round(focus_minutes / total_minutes * 100, 2) if total_minutes > 0 else 0
             },
             'rest': {
-                'minutes': int(rest_minutes),
+                'minutes': rest_minutes,
                 'hours': round(rest_minutes / 60, 2),
-                'percent': round(rest_minutes / total_minutes * 100, 2)
+                'percent': round(rest_minutes / total_minutes * 100, 2) if total_minutes > 0 else 0
             },
             'other': {
-                'minutes': int(other_minutes),
+                'minutes': other_minutes,
                 'hours': round(other_minutes / 60, 2),
-                'percent': round(other_minutes / total_minutes * 100, 2)
+                'percent': round(other_minutes / total_minutes * 100, 2) if total_minutes > 0 else 0
             },
-            'session_analysis': session_counts
+            'session_analysis': session_analysis
         }
         
         efficiency['efficiency_score'] = self._calculate_efficiency_score(efficiency)
@@ -405,17 +349,9 @@ class EfficiencyAnalysis:
         
         focus_df = focus_df.sort_values(['date_str', 'start_time'])
         
-        sessions = []
-        for _, row in focus_df.iterrows():
-            sessions.append({
-                'start': row['start_time'],
-                'end': row['end_time'],
-                'minutes': row['during']
-            })
-        
-        avg_focus = focus_df['during'].mean() if len(focus_df) > 0 else 0
-        long_sessions = len(focus_df[focus_df['during'] >= 60])
-        fragment_sessions = len(focus_df[focus_df['during'] < 30])
+        avg_focus = float(focus_df['during'].mean()) if len(focus_df) > 0 else 0
+        long_sessions = int(len(focus_df[focus_df['during'] >= 60]))
+        fragment_sessions = int(len(focus_df[focus_df['during'] < 30]))
         
         distribution = []
         for i in range(0, 24, 3):
@@ -432,7 +368,7 @@ class EfficiencyAnalysis:
             })
         
         return {
-            'focus_sessions': len(sessions),
+            'focus_sessions': int(len(focus_df)),
             'avg_focus_minutes': round(avg_focus, 2),
             'fragment_sessions': fragment_sessions,
             'long_focus_sessions': long_sessions,
@@ -464,29 +400,29 @@ class EfficiencyAnalysis:
                 score += 20
             else:
                 score += 10
-        
-        if session['fragment_sessions'] == 0 and session['focus_sessions'] > 0:
-            score += 15
-        elif session['focus_sessions'] > 0:
-            fragment_ratio = session['fragment_sessions'] / session['focus_sessions']
-            if fragment_ratio <= 0.2:
+            
+            if session['fragment_sessions'] == 0:
                 score += 15
-            elif fragment_ratio <= 0.4:
-                score += 10
             else:
+                fragment_ratio = session['fragment_sessions'] / session['focus_sessions']
+                if fragment_ratio <= 0.2:
+                    score += 15
+                elif fragment_ratio <= 0.4:
+                    score += 10
+                else:
+                    score += 5
+            
+            if session['long_focus_sessions'] >= 3:
+                score += 15
+            elif session['long_focus_sessions'] >= 2:
+                score += 10
+            elif session['long_focus_sessions'] >= 1:
                 score += 5
-        
-        if session['long_focus_sessions'] >= 3:
-            score += 15
-        elif session['long_focus_sessions'] >= 2:
-            score += 10
-        elif session['long_focus_sessions'] >= 1:
-            score += 5
         
         return min(score, 100)
 
     def calculate_period_efficiency(self, start_date, end_date):
-        """计算一段时间内的效率趋势"""
+        """计算一段时间内的效率趋势 - 返回前端期望的格式"""
         date_list = DateTools.gen_day_list_between(start_date, end_date)
         
         daily_efficiencies = []
@@ -496,48 +432,72 @@ class EfficiencyAnalysis:
                 daily_efficiencies.append(eff)
         
         if not daily_efficiencies:
-            return {}
-        
-        total_focus = sum(e['focus']['minutes'] for e in daily_efficiencies)
-        total_rest = sum(e['rest']['minutes'] for e in daily_efficiencies)
-        total_other = sum(e['other']['minutes'] for e in daily_efficiencies)
-        total_minutes = total_focus + total_rest + total_other
-        
-        avg_score = sum(e['efficiency_score'] for e in daily_efficiencies) / len(daily_efficiencies)
-        
-        period_efficiency = {
-            'start_date': start_date,
-            'end_date': end_date,
-            'days_analyzed': len(daily_efficiencies),
-            'summary': {
-                'total_minutes': int(total_minutes),
-                'total_hours': round(total_minutes / 60, 2),
-                'focus': {
-                    'minutes': int(total_focus),
-                    'hours': round(total_focus / 60, 2),
-                    'percent': round(total_focus / total_minutes * 100, 2) if total_minutes > 0 else 0
+            return {
+                'daily_efficiency': [],
+                'period_summary': {
+                    'avg_score': 0,
+                    'max_score': 0,
+                    'min_score': 0,
+                    'avg_focus_ratio': 0,
+                    'avg_fragment_ratio': 0
                 },
-                'rest': {
-                    'minutes': int(total_rest),
-                    'hours': round(total_rest / 60, 2),
-                    'percent': round(total_rest / total_minutes * 100, 2) if total_minutes > 0 else 0
-                },
-                'other': {
-                    'minutes': int(total_other),
-                    'hours': round(total_other / 60, 2),
-                    'percent': round(total_other / total_minutes * 100, 2) if total_minutes > 0 else 0
-                }
-            },
-            'average_efficiency_score': round(avg_score, 2),
-            'daily_trend': {
-                'dates': [e['date'] for e in daily_efficiencies],
-                'efficiency_scores': [e['efficiency_score'] for e in daily_efficiencies],
-                'focus_percents': [e['focus']['percent'] for e in daily_efficiencies]
-            },
-            'recommendations': self._generate_recommendations(daily_efficiencies)
+                'grade_distribution': {}
+            }
+        
+        daily_efficiency = []
+        scores = []
+        focus_ratios = []
+        fragment_ratios = []
+        
+        for eff in daily_efficiencies:
+            focus_ratio = eff.get('focus', {}).get('percent', 0)
+            
+            session = eff.get('session_analysis', {})
+            fragment_ratio = 0
+            if session.get('focus_sessions', 0) > 0:
+                fragment_ratio = (session.get('fragment_sessions', 0) / session.get('focus_sessions', 1)) * 100
+            
+            daily_efficiency.append({
+                'date': eff.get('date', ''),
+                'efficiency_score': eff.get('efficiency_score', 0),
+                'focus_ratio': round(focus_ratio, 2),
+                'fragment_ratio': round(fragment_ratio, 2)
+            })
+            
+            scores.append(eff.get('efficiency_score', 0))
+            focus_ratios.append(focus_ratio)
+            fragment_ratios.append(fragment_ratio)
+        
+        grade_distribution = {
+            'excellent': 0,
+            'good': 0,
+            'average': 0,
+            'poor': 0
         }
         
-        return period_efficiency
+        for score in scores:
+            if score >= 90:
+                grade_distribution['excellent'] += 1
+            elif score >= 80:
+                grade_distribution['good'] += 1
+            elif score >= 60:
+                grade_distribution['average'] += 1
+            else:
+                grade_distribution['poor'] += 1
+        
+        period_summary = {
+            'avg_score': round(sum(scores) / len(scores), 2) if scores else 0,
+            'max_score': max(scores) if scores else 0,
+            'min_score': min(scores) if scores else 0,
+            'avg_focus_ratio': round(sum(focus_ratios) / len(focus_ratios), 2) if focus_ratios else 0,
+            'avg_fragment_ratio': round(sum(fragment_ratios) / len(fragment_ratios), 2) if fragment_ratios else 0
+        }
+        
+        return {
+            'daily_efficiency': daily_efficiency,
+            'period_summary': period_summary,
+            'grade_distribution': grade_distribution
+        }
 
     def _generate_recommendations(self, daily_efficiencies):
         """生成效率改进建议"""
@@ -592,9 +552,9 @@ class ReportGenerator:
         self.trend = TrendAnalysis(user_id)
         self.efficiency = EfficiencyAnalysis(user_id)
 
-    def generate_weekly_report(self, week_start_date):
-        """生成周报告"""
-        week_start, week_end = DateTools.calc_week_begin_end_date(week_start_date)
+    def generate_weekly_report(self, ref_date):
+        """生成周报告 - 返回前端期望的格式"""
+        week_start, week_end = DateTools.calc_week_begin_end_date(ref_date)
         
         prev_week_start = (datetime.strptime(week_start, '%Y-%m-%d') - timedelta(days=7)).strftime('%Y-%m-%d')
         prev_week_start, prev_week_end = DateTools.calc_week_begin_end_date(prev_week_start)
@@ -606,33 +566,20 @@ class ReportGenerator:
             'week'
         )
         
-        efficiency = self.efficiency.calculate_period_efficiency(week_start, week_end)
+        word_cloud = self._get_word_cloud(week_start, week_end)
         
-        categories_trend = self.trend.get_category_comparison_trend(
-            (datetime.strptime(week_start, '%Y-%m-%d') - timedelta(days=84)).strftime('%Y-%m-%d'),
-            week_end,
-            'week'
+        return self._format_report(
+            report_type='weekly',
+            start_date=week_start,
+            end_date=week_end,
+            time_distribution=time_distribution,
+            comparison=comparison,
+            word_cloud=word_cloud
         )
-        
-        report = {
-            'report_type': 'weekly',
-            'period': {
-                'start': week_start,
-                'end': week_end
-            },
-            'time_distribution': time_distribution,
-            'week_comparison': comparison,
-            'efficiency_analysis': efficiency,
-            'trend_analysis': categories_trend,
-            'summary': self._generate_summary(time_distribution, comparison, efficiency, 'weekly'),
-            'generated_at': DateTools.get_now_time_str()
-        }
-        
-        return report
 
-    def generate_monthly_report(self, month_str):
-        """生成月报告"""
-        month_start, month_end = DateTools.calc_month_begin_end_date(month_str + '-01')
+    def generate_monthly_report(self, ref_date):
+        """生成月报告 - 返回前端期望的格式"""
+        month_start, month_end = DateTools.calc_month_begin_end_date(ref_date)
         
         prev_month_date = (datetime.strptime(month_start, '%Y-%m-%d') - timedelta(days=1)).strftime('%Y-%m-%d')
         prev_month_start, prev_month_end = DateTools.calc_month_begin_end_date(prev_month_date)
@@ -644,81 +591,139 @@ class ReportGenerator:
             'month'
         )
         
-        efficiency = self.efficiency.calculate_period_efficiency(month_start, month_end)
+        word_cloud = self._get_word_cloud(month_start, month_end)
         
-        categories_trend = self.trend.get_category_comparison_trend(
-            (datetime.strptime(month_start, '%Y-%m-%d') - timedelta(days=365)).strftime('%Y-%m-%d'),
-            month_end,
-            'month'
+        return self._format_report(
+            report_type='monthly',
+            start_date=month_start,
+            end_date=month_end,
+            time_distribution=time_distribution,
+            comparison=comparison,
+            word_cloud=word_cloud
         )
-        
-        report = {
-            'report_type': 'monthly',
-            'period': {
-                'start': month_start,
-                'end': month_end
-            },
-            'time_distribution': time_distribution,
-            'month_comparison': comparison,
-            'efficiency_analysis': efficiency,
-            'trend_analysis': categories_trend,
-            'summary': self._generate_summary(time_distribution, comparison, efficiency, 'monthly'),
-            'generated_at': DateTools.get_now_time_str()
-        }
-        
-        return report
 
-    def _generate_summary(self, distribution, comparison, efficiency, report_type):
-        """生成报告摘要"""
-        summary = {
-            'key_insights': [],
-            'conclusions': []
+    def _format_report(self, report_type, start_date, end_date, time_distribution, comparison, word_cloud):
+        """格式化为前端期望的报告数据格式"""
+        total = time_distribution.get('total', {})
+        total_minutes = sum(item.get('minutes', 0) for item in total.values()) if total else 0
+        total_hours = round(total_minutes / 60, 2) if total_minutes > 0 else 0
+        total_records = sum(item.get('count', 0) for item in total.values()) if total else 0
+        
+        formatted_time_distribution = {}
+        for category, item in total.items():
+            percentage = (item.get('minutes', 0) / total_minutes * 100) if total_minutes > 0 else 0
+            formatted_time_distribution[category] = {
+                'hours': item.get('hours', 0),
+                'percentage': round(percentage, 2)
+            }
+        
+        formatted_word_cloud = []
+        for item in word_cloud:
+            formatted_word_cloud.append({
+                'word': item.get('name', ''),
+                'count': item.get('value', 0)
+            })
+        
+        comparison_with_previous = {
+            'current_period': {},
+            'previous_period': {},
+            'trends': []
         }
         
-        if 'summary' in comparison:
-            for category, data in comparison['summary'].items():
-                if data['change_percent'] > 20:
-                    summary['key_insights'].append({
+        comp_summary = comparison.get('summary', {})
+        for category, item in comp_summary.items():
+            comparison_with_previous['current_period'][category] = {
+                'hours': item.get('period2_hours', 0)
+            }
+            comparison_with_previous['previous_period'][category] = {
+                'hours': item.get('period1_hours', 0)
+            }
+            
+            change_hours = item.get('change_minutes', 0) / 60
+            if item.get('change_hours') is not None:
+                change_hours = item.get('change_hours', 0)
+            
+            change_direction = 'stable'
+            if change_hours > 0.01:
+                change_direction = 'increase'
+            elif change_hours < -0.01:
+                change_direction = 'decrease'
+            
+            comparison_with_previous['trends'].append({
+                'category': category,
+                'change_direction': change_direction,
+                'change_hours': round(change_hours, 2)
+            })
+        
+        conclusions = []
+        for category, item in comp_summary.items():
+            change_percent = item.get('change_percent', 0)
+            if abs(change_percent) > 20:
+                if change_percent > 0:
+                    conclusions.append({
                         'category': category,
-                        'type': 'increase',
-                        'message': f"{category}时间较上期增加了{data['change_percent']}%",
-                        'change': data['change_percent']
+                        'change_direction': 'increase',
+                        'change_hours': round(item.get('change_minutes', 0) / 60, 2),
+                        'is_top_category': False
                     })
-                elif data['change_percent'] < -20:
-                    summary['key_insights'].append({
+                else:
+                    conclusions.append({
                         'category': category,
-                        'type': 'decrease',
-                        'message': f"{category}时间较上期减少了{abs(data['change_percent'])}%",
-                        'change': data['change_percent']
+                        'change_direction': 'decrease',
+                        'change_hours': round(item.get('change_minutes', 0) / 60, 2),
+                        'is_top_category': False
                     })
         
-        if efficiency and 'average_efficiency_score' in efficiency:
-            score = efficiency['average_efficiency_score']
-            if score >= 80:
-                summary['conclusions'].append({
-                    'title': '效率优秀',
-                    'content': f'本周期效率评分为{score}分，时间利用效率非常高！',
-                    'level': 'excellent'
-                })
-            elif score >= 60:
-                summary['conclusions'].append({
-                    'title': '效率良好',
-                    'content': f'本周期效率评分为{score}分，时间利用效率处于良好水平。',
-                    'level': 'good'
-                })
-            else:
-                summary['conclusions'].append({
-                    'title': '效率需要提升',
-                    'content': f'本周期效率评分为{score}分，建议关注时间利用效率。',
-                    'level': 'needs_improvement'
+        if formatted_time_distribution:
+            sorted_categories = sorted(
+                formatted_time_distribution.items(),
+                key=lambda x: x[1]['hours'],
+                reverse=True
+            )
+            if sorted_categories:
+                top_category, top_data = sorted_categories[0]
+                conclusions.append({
+                    'category': top_category,
+                    'hours': top_data['hours'],
+                    'is_top_category': True
                 })
         
-        if efficiency and 'recommendations' in efficiency:
-            for rec in efficiency['recommendations']:
-                summary['conclusions'].append({
-                    'title': rec['title'],
-                    'content': rec['content'],
-                    'level': rec['level']
-                })
+        return {
+            'report_period': {
+                'report_type': report_type,
+                'start_date': start_date,
+                'end_date': end_date
+            },
+            'time_distribution': formatted_time_distribution,
+            'word_cloud': formatted_word_cloud,
+            'comparison_with_previous': comparison_with_previous,
+            'total_hours': total_hours,
+            'total_records': total_records,
+            'conclusions': conclusions
+        }
+
+    def _get_word_cloud(self, start_date, end_date):
+        """获取词云数据"""
+        details_df = SqlTools.get_everyday_cache_df(self.user_id, start_date, end_date)
         
-        return summary
+        if details_df is None or details_df.empty:
+            return []
+        
+        word_cloud_texts = details_df['word_cloud'].dropna().tolist()
+        
+        if not word_cloud_texts:
+            return []
+        
+        word_freq = {}
+        for text in word_cloud_texts:
+            if text:
+                words = str(text).split(',')
+                for word in words:
+                    word = word.strip()
+                    if word:
+                        word_freq[word] = word_freq.get(word, 0) + 1
+        
+        word_cloud_data = [{'name': k, 'value': v} for k, v in word_freq.items()]
+        word_cloud_data.sort(key=lambda x: x['value'], reverse=True)
+        
+        return word_cloud_data[:50]

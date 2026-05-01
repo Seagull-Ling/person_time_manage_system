@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="google-signin-client_id"
       content="391935852788-6vv1p6vc385smv2dhkldf86nql7de6ol.apps.googleusercontent.com">
-    <title>自动报告生成 - 个人时间管理系统</title>
+    <title>报告生成 - 个人时间管理系统</title>
     <link rel="shortcut icon" href="./favicon.ico">
     <link rel="stylesheet" href="/static/styles/common.css">
     <link rel="stylesheet" type="text/css" href="/static/styles/bootstrap.min.css" />
@@ -28,7 +28,7 @@
         <ul>
             <li><i class="nav_1"></i><a href="/weeksum">每周概况</a> </li>
             <li><i class="nav_2"></i><a href="/monthlySum">每月概况</a> </li>
-            <li><i class="nav_2"></i><a href="/yearlySum">每年概况</a> </li>
+            <li><i class="nav_3"></i><a href="/yearlySum">每年概况</a> </li>
             <li><i class="nav_1"></i><a href="/analysis">多维度分析</a> </li>
             <li><i class="nav_2"></i><a href="/trend">趋势分析</a> </li>
             <li><i class="nav_2"></i><a href="/efficiency">效率评估</a> </li>
@@ -50,33 +50,124 @@
     <div class="con_div">
         <div class="con_div_text left">
             <div class="con_div_text01 left">
-                <label>报告类型：</label>
-                <select id="report_type" class="form-control" style="width:120px;display:inline;">
-                    <option value="weekly">周报告</option>
-                    <option value="monthly">月报告</option>
+                <img src="/static/images/info_1.png" class="left text01_img"/>
+                <div class="left text01_div">
+                    <p>报告类型</p>
+                    <p id="id_report_type" class="sky">周报</p>
+                </div>
+            </div>
+            <div class="con_div_text01 right">
+                <img src="/static/images/info_5.png" class="left text01_img"/>
+                <div class="left text01_div">
+                    <p>参考日期</p>
+                    <p id="id_ref_date" class="sky">--</p>
+                </div>
+            </div>
+        </div>
+        <div class="con_div_text left" style="background-color: #04425f; padding: 10px;">
+            <div style="margin-left: 2%;">
+                <label style="color:#fff; margin-right: 10px;">报告类型:</label>
+                <select id="report_type" style="width:80px; padding: 3px;">
+                    <option value="weekly" selected>周报</option>
+                    <option value="monthly">月报</option>
                 </select>
-            </div>
-            <div class="con_div_text01 left">
-                <label>选择周期：</label>
-                <input type="text" id="report_date" class="form-control" style="width:120px;display:inline;">
-            </div>
-            <div class="con_div_text01 left">
-                <button id="btn_generate" class="btn btn-primary">生成报告</button>
-            </div>
-            <div class="con_div_text01 left">
-                <button id="btn_export" class="btn btn-success">打印报告</button>
+                <label style="color:#fff; margin-left: 20px; margin-right: 10px;">参考日期:</label>
+                <input type="text" id="ref_date" style="width:100px; padding: 3px;">
+                <button id="btn_generate" style="margin-left: 20px; padding: 3px 15px; background-color: #4b8df8; color: #fff; border: none; cursor: pointer;">生成报告</button>
+                <button id="btn_print" style="margin-left: 10px; padding: 3px 15px; background-color: #5cb85c; color: #fff; border: none; cursor: pointer;">打印报告</button>
             </div>
         </div>
     </div>
 
-    <div id="report_content" style="padding:20px;background-color:#062a44;">
-        <div id="loading_indicator" style="text-align:center;padding:50px;color:#ccc;">
-            <h3>请选择周期并点击"生成报告"按钮</h3>
+    <div class="div_any">
+        <div class="div_any02 left">
+            <div class="div_any_child div_height">
+                <div class="div_any_title any_title_width"><img src="/static/images/title_0.png">时间分布饼图</div>
+                <div id="chart_pie" style="width:97.5%;height:95%;display: inline-block;padding-left: 1.25%;padding-top:2.2%"></div>
+            </div>
+        </div>
+        <div class="right div_any01">
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_3.png">报告概况</div>
+                <div class="table_p" style="height: 96%;margin-top: 20px;">
+                      <table>
+                          <thead><tr>
+                              <th>指标</th>
+                              <th>数值</th>
+                          </tr>
+                          </thead>
+                          <tbody id="report_summary">
+                          </tbody>
+                     </table>
+                 </div>
+            </div>
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_3.png">关键结论</div>
+                <div class="table_p" style="height: 96%;margin-top: 20px;">
+                      <table>
+                          <thead><tr>
+                              <th>结论</th>
+                          </tr>
+                          </thead>
+                          <tbody id="report_conclusions">
+                          </tbody>
+                     </table>
+                 </div>
+            </div>
         </div>
     </div>
-</div>
 
-<div id="print_area" style="display:none;background-color:#fff;padding:40px;">
+    <div class="div_any">
+        <div class="left div_any01">
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_5.png">词云图</div>
+                <div id="chart_wordcloud" style="width:97.5%;height:95%;display: inline-block;padding-left: 1.25%;padding-top:2.2%"></div>
+            </div>
+        </div>
+        <div class="div_any02 left">
+            <div class="div_any_child div_height">
+                <div class="div_any_title any_title_width"><img src="/static/images/title_6.png">各类别详情</div>
+                <div class="table_p" style="height: 96%;margin-top: 20px;">
+                      <table>
+                          <thead><tr>
+                              <th>类别</th>
+                              <th>时长(小时)</th>
+                              <th>占比</th>
+                          </tr>
+                          </thead>
+                          <tbody id="report_detail">
+                          </tbody>
+                     </table>
+                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="div_any">
+        <div class="div_any02 left">
+            <div class="div_any_child div_height">
+                <div class="div_any_title any_title_width"><img src="/static/images/title_0.png">与上期对比</div>
+                <div id="chart_comparison" style="width:97.5%;height:95%;display: inline-block;padding-left: 1.25%;padding-top:2.2%"></div>
+            </div>
+        </div>
+        <div class="right div_any01">
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_3.png">趋势变化</div>
+                <div class="table_p" style="height: 96%;margin-top: 20px;">
+                      <table>
+                          <thead><tr>
+                              <th>类别</th>
+                              <th>变化方向</th>
+                              <th>变化值(小时)</th>
+                          </tr>
+                          </thead>
+                          <tbody id="report_trend">
+                          </tbody>
+                     </table>
+                 </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script type="text/javascript">
@@ -84,11 +175,11 @@
     window.onresize=function(){
     setTimeout(function(){
 
-        var ids = ["chart_time_dist", "chart_compare", "chart_trend"]
+        var ids = ["chart_pie", "chart_wordcloud", "chart_comparison"]
         for (var i=0;i<ids.length;i++)
         {
-            var chart = echarts.getInstanceByDom(document.getElementById(ids[i]));
-            if (chart) chart.resize();
+            myChart = echarts.init(document.getElementById(ids[i]))
+            myChart.resize();
         }
     }, 50)
 }

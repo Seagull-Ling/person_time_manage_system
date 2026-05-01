@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="google-signin-client_id"
       content="391935852788-6vv1p6vc385smv2dhkldf86nql7de6ol.apps.googleusercontent.com">
-    <title>时间效率评估 - 个人时间管理系统</title>
+    <title>效率评估 - 个人时间管理系统</title>
     <link rel="shortcut icon" href="./favicon.ico">
     <link rel="stylesheet" href="/static/styles/common.css">
     <link rel="stylesheet" type="text/css" href="/static/styles/bootstrap.min.css" />
@@ -28,7 +28,7 @@
         <ul>
             <li><i class="nav_1"></i><a href="/weeksum">每周概况</a> </li>
             <li><i class="nav_2"></i><a href="/monthlySum">每月概况</a> </li>
-            <li><i class="nav_2"></i><a href="/yearlySum">每年概况</a> </li>
+            <li><i class="nav_3"></i><a href="/yearlySum">每年概况</a> </li>
             <li><i class="nav_1"></i><a href="/analysis">多维度分析</a> </li>
             <li><i class="nav_2"></i><a href="/trend">趋势分析</a> </li>
             <li class="nav_active"><i class="nav_2"></i><a href="/efficiency">效率评估</a> </li>
@@ -50,60 +50,93 @@
     <div class="con_div">
         <div class="con_div_text left">
             <div class="con_div_text01 left">
-                <label>分析类型：</label>
-                <select id="analysis_type" class="form-control" style="width:150px;display:inline;">
-                    <option value="day">单日效率分析</option>
-                    <option value="period" selected>周期效率趋势</option>
-                </select>
+                <img src="/static/images/info_7.png" class="left text01_img"/>
+                <div class="left text01_div">
+                    <p>开始日期</p>
+                    <p id="id_start" class="org">--</p>
+                </div>
             </div>
-            <div class="con_div_text01 left">
-                <label id="label_date">选择日期：</label>
-                <input type="text" id="single_date" class="form-control" style="width:120px;display:inline;">
+            <div class="con_div_text01 right">
+                <img src="/static/images/info_8.png" class="left text01_img"/>
+                <div class="left text01_div">
+                    <p>结束日期</p>
+                    <p id="id_end" class="org">--</p>
+                </div>
             </div>
-            <div class="con_div_text01 left" id="div_period">
-                <label>开始日期：</label>
-                <input type="text" id="start_date" class="form-control" style="width:100px;display:inline;">
-                <label>至</label>
-                <input type="text" id="end_date" class="form-control" style="width:100px;display:inline;">
-            </div>
-            <div class="con_div_text01 left">
-                <button id="btn_query" class="btn btn-primary">分析效率</button>
+        </div>
+        <div class="con_div_text left" style="background-color: #04425f; padding: 10px;">
+            <div style="margin-left: 2%;">
+                <label style="color:#fff; margin-right: 10px;">开始:</label>
+                <input type="text" id="start_date" style="width:100px; padding: 3px;">
+                <label style="color:#fff; margin-left: 20px; margin-right: 10px;">结束:</label>
+                <input type="text" id="end_date" style="width:100px; padding: 3px;">
+                <button id="btn_query" style="margin-left: 20px; padding: 3px 15px; background-color: #4b8df8; color: #fff; border: none; cursor: pointer;">查询</button>
             </div>
         </div>
     </div>
 
     <div class="div_any">
-        <div class="left div_any01" style="width:32%;">
-            <div class="div_any_child">
-                <div class="div_any_title"><img src="/static/images/title_1.png">效率评分</div>
-                <div id="chart_score" style="width:100%;height:350px;"></div>
+        <div class="div_any02 left">
+            <div class="div_any_child div_height">
+                <div class="div_any_title any_title_width"><img src="/static/images/title_0.png">效率评分趋势</div>
+                <div id="chart_efficiency_trend" style="width:97.5%;height:95%;display: inline-block;padding-left: 1.25%;padding-top:2.2%"></div>
             </div>
         </div>
-        <div class="left div_any01" style="width:32%;margin-left:2%;">
+        <div class="right div_any01">
             <div class="div_any_child">
-                <div class="div_any_title"><img src="/static/images/title_2.png">时间构成</div>
-                <div id="chart_pie" style="width:100%;height:350px;"></div>
+                <div class="div_any_title"><img src="/static/images/title_3.png">效率概况</div>
+                <div class="table_p" style="height: 96%;margin-top: 20px;">
+                      <table>
+                          <thead><tr>
+                              <th>指标</th>
+                              <th>数值</th>
+                          </tr>
+                          </thead>
+                          <tbody id="efficiency_summary">
+                          </tbody>
+                     </table>
+                 </div>
             </div>
-        </div>
-        <div class="right div_any01" style="width:32%;">
             <div class="div_any_child">
-                <div class="div_any_title"><img src="/static/images/title_3.png">专注时段分布</div>
-                <div id="chart_focus_dist" style="width:100%;height:350px;"></div>
+                <div class="div_any_title"><img src="/static/images/title_3.png">效率等级分布</div>
+                <div class="table_p" style="height: 96%;margin-top: 20px;">
+                      <table>
+                          <thead><tr>
+                              <th>等级</th>
+                              <th>天数</th>
+                          </tr>
+                          </thead>
+                          <tbody id="efficiency_distribution">
+                          </tbody>
+                     </table>
+                 </div>
             </div>
         </div>
     </div>
 
-    <div class="div_any" style="margin-top:20px;">
-        <div class="div_any_child">
-            <div class="div_any_title"><img src="/static/images/title_4.png">效率趋势</div>
-            <div id="chart_trend" style="width:100%;height:400px;"></div>
+    <div class="div_any">
+        <div class="left div_any01">
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_5.png">专注vs碎片时间</div>
+                <div id="chart_focus_fragment" style="width:97.5%;height:95%;display: inline-block;padding-left: 1.25%;padding-top:2.2%"></div>
+            </div>
         </div>
-    </div>
-
-    <div class="div_any" style="margin-top:20px;">
-        <div class="div_any_child">
-            <div class="div_any_title"><img src="/static/images/title_0.png">效率详情与建议</div>
-            <div id="efficiency_details" style="padding:20px;">
+        <div class="div_any02 left">
+            <div class="div_any_child div_height">
+                <div class="div_any_title any_title_width"><img src="/static/images/title_6.png">每日详情</div>
+                <div class="table_p" style="height: 96%;margin-top: 20px;overflow-y: scroll;">
+                      <table>
+                          <thead><tr>
+                              <th>日期</th>
+                              <th>效率评分</th>
+                              <th>专注占比</th>
+                              <th>碎片占比</th>
+                          </tr>
+                          </thead>
+                          <tbody id="efficiency_detail">
+                          </tbody>
+                     </table>
+                 </div>
             </div>
         </div>
     </div>
@@ -114,7 +147,7 @@
     window.onresize=function(){
     setTimeout(function(){
 
-        var ids = ["chart_score", "chart_pie", "chart_focus_dist", "chart_trend"]
+        var ids = ["chart_efficiency_trend", "chart_focus_fragment"]
         for (var i=0;i<ids.length;i++)
         {
             myChart = echarts.init(document.getElementById(ids[i]))

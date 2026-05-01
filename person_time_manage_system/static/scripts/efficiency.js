@@ -1,4 +1,4 @@
-var date_now = getNowFormatDate();
+var date_now = getNowFormatDate()
 
 function getNowFormatDate() {
     var date = new Date();
@@ -15,463 +15,173 @@ function getNowFormatDate() {
     return currentdate;
 }
 
+function addMonths(dateStr, months) {
+    var d = new Date(dateStr);
+    d.setMonth(d.getMonth() + months);
+    var month = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + '-' + (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day;
+}
+
+function addDays(dateStr, days) {
+    var d = new Date(dateStr);
+    d.setDate(d.getDate() + days);
+    var month = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + '-' + (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day;
+}
+
 function initDate() {
-    var today = new Date();
-    var lastWeek = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7);
+    var startDate = addMonths(date_now, -1);
     
-    var startDefault = lastWeek.getFullYear() + '-' + 
-                      String(lastWeek.getMonth() + 1).padStart(2, '0') + '-' + 
-                      String(lastWeek.getDate()).padStart(2, '0');
-    
-    $('#single_date').val(date_now);
-    $('#start_date').val(startDefault);
+    $('#start_date').val(startDate);
     $('#end_date').val(date_now);
     
-    $('#single_date').datepicker({dateFormat: 'yy-mm-dd'});
+    $('#id_start').text(startDate);
+    $('#id_end').text(date_now);
+    
     $('#start_date').datepicker({dateFormat: 'yy-mm-dd'});
     $('#end_date').datepicker({dateFormat: 'yy-mm-dd'});
-    
-    toggleAnalysisType();
 }
 
-function toggleAnalysisType() {
-    var type = $('#analysis_type').val();
-    if (type === 'day') {
-        $('#label_date').text('选择日期：');
-        $('#div_period').hide();
-        $('#single_date').parent().show();
-    } else {
-        $('#label_date').text('周期：');
-        $('#div_period').show();
-        $('#single_date').parent().hide();
-    }
-}
-
-function queryEfficiency() {
-    var type = $('#analysis_type').val();
-    
-    if (type === 'day') {
-        var dateStr = $('#single_date').val();
-        if (!dateStr) {
-            alert('请选择日期');
-            return;
-        }
-        queryDailyEfficiency(dateStr);
-    } else {
-        var startDate = $('#start_date').val();
-        var endDate = $('#end_date').val();
-        if (!startDate || !endDate) {
-            alert('请选择开始日期和结束日期');
-            return;
-        }
-        queryPeriodEfficiency(startDate, endDate);
-    }
-}
-
-function queryDailyEfficiency(dateStr) {
-    var url = "/api/v1/analysis/efficiency/daily/" + dateStr;
-    
-    $.get(url).done(function(data) {
-        renderDailyEfficiency(data);
-    });
-}
-
-function queryPeriodEfficiency(startDate, endDate) {
-    var url = "/api/v1/analysis/efficiency/period/" + startDate + "/" + endDate;
-    
-    $.get(url).done(function(data) {
-        renderPeriodEfficiency(data);
-    });
-}
-
-function renderDailyEfficiency(data) {
-    if (!data || Object.keys(data).length === 0) {
-        showNoData();
-        return;
-    }
-    
-    renderScoreGauge(data.efficiency_score || 0);
-    renderTimePie(data);
-    renderFocusDistribution(data.session_analysis);
-    renderEfficiencyDetails(data, 'day');
-    
-    var trendChart = echarts.init(document.getElementById('chart_trend'));
-    trendChart.setOption({
-        title: { text: '单日分析 - 请选择"周期效率趋势"查看趋势图', 
-                  left: 'center', top: 'center', 
-                  textStyle: { color: '#ccc', fontSize: 14 } }
-    });
-}
-
-function renderPeriodEfficiency(data) {
-    if (!data || Object.keys(data).length === 0) {
-        showNoData();
-        return;
-    }
-    
-    renderScoreGauge(data.average_efficiency_score || 0);
-    
-    if (data.summary) {
-        renderTimePieFromSummary(data.summary);
-    } else {
-        renderEmptyPie();
-    }
-    
-    renderEmptyFocusDist();
-    renderEfficiencyTrend(data);
-    renderEfficiencyDetails(data, 'period');
-}
-
-function showNoData() {
-    var charts = ['chart_score', 'chart_pie', 'chart_focus_dist', 'chart_trend'];
+function clearCharts() {
+    var charts = ["chart_efficiency_trend", "chart_focus_fragment"];
     for (var i = 0; i < charts.length; i++) {
         var chart = echarts.init(document.getElementById(charts[i]));
-        chart.setOption({
-            title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#ccc' } }
-        });
+        chart.clear();
     }
-    
-    $('#efficiency_details').html('<p style="color:#ccc;">暂无效率数据</p>');
+    $('#efficiency_summary').html('');
+    $('#efficiency_distribution').html('');
+    $('#efficiency_detail').html('');
 }
 
-function renderScoreGauge(score) {
-    var chart = echarts.init(document.getElementById('chart_score'));
+function queryData() {
+    var startDate = $('#start_date').val();
+    var endDate = $('#end_date').val();
     
-    var scoreColor = score >= 80 ? '#91cc75' : score >= 60 ? '#fac858' : '#ee6666';
-    var scoreText = score >= 80 ? '优秀' : score >= 60 ? '良好' : '需要提升';
-    
-    var option = {
-        series: [{
-            type: 'gauge',
-            startAngle: 180,
-            endAngle: 0,
-            min: 0,
-            max: 100,
-            splitNumber: 10,
-            itemStyle: {
-                color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-                    { offset: 0, color: '#ee6666' },
-                    { offset: 0.6, color: '#fac858' },
-                    { offset: 1, color: '#91cc75' }
-                ])
-            },
-            progress: {
-                show: true,
-                width: 30
-            },
-            pointer: {
-                show: false
-            },
-            axisLine: {
-                lineStyle: {
-                    width: 30,
-                    color: [
-                        [1, '#333']
-                    ]
-                }
-            },
-            axisTick: {
-                show: false
-            },
-            splitLine: {
-                show: false
-            },
-            axisLabel: {
-                show: false
-            },
-            title: {
-                show: false
-            },
-            detail: {
-                valueAnimation: true,
-                width: '60%',
-                lineHeight: 40,
-                borderRadius: 8,
-                offsetCenter: [0, '-15%'],
-                fontSize: 40,
-                fontWeight: 'bolder',
-                formatter: '{value}',
-                color: scoreText
-            },
-            data: [{
-                value: score
-            }]
-        }],
-        graphic: [{
-            type: 'text',
-            left: 'center',
-            top: '65%',
-            style: {
-                text: scoreText,
-                fontSize: 20,
-                fill: scoreColor,
-                fontWeight: 'bold'
-            }
-        }]
-    };
-    
-    chart.setOption(option);
-}
-
-function renderTimePie(data) {
-    var chart = echarts.init(document.getElementById('chart_pie'));
-    
-    var pieData = [];
-    if (data.focus) {
-        pieData.push({ name: '专注时间', value: data.focus.hours, itemStyle: { color: '#5470c6' } });
-    }
-    if (data.rest) {
-        pieData.push({ name: '休息时间', value: data.rest.hours, itemStyle: { color: '#91cc75' } });
-    }
-    if (data.other) {
-        pieData.push({ name: '其他时间', value: data.other.hours, itemStyle: { color: '#fac858' } });
-    }
-    
-    if (pieData.length === 0) {
-        renderEmptyPie();
+    if (!startDate || !endDate) {
+        alert('请选择开始日期和结束日期');
         return;
     }
     
-    var option = {
-        tooltip: {
-            trigger: 'item',
-            formatter: '{a} <br/>{b}: {c}小时 ({d}%)'
-        },
-        legend: {
-            orient: 'vertical',
-            left: 'left',
-            textStyle: { color: '#ccc' }
-        },
-        series: [{
-            name: '时间构成',
-            type: 'pie',
-            radius: ['40%', '70%'],
-            avoidLabelOverlap: false,
-            itemStyle: {
-                borderRadius: 10,
-                borderColor: '#062a44',
-                borderWidth: 2
-            },
-            label: {
-                show: true,
-                formatter: '{b}\n{d}%',
-                color: '#fff'
-            },
-            emphasis: {
-                label: {
-                    show: true,
-                    fontSize: 16,
-                    fontWeight: 'bold'
-                }
-            },
-            data: pieData
-        }]
-    };
+    $('#id_start').text(startDate);
+    $('#id_end').text(endDate);
     
-    chart.setOption(option);
-}
-
-function renderTimePieFromSummary(summary) {
-    var chart = echarts.init(document.getElementById('chart_pie'));
+    clearCharts();
     
-    var pieData = [];
-    if (summary.focus) {
-        pieData.push({ name: '专注时间', value: summary.focus.hours, itemStyle: { color: '#5470c6' } });
-    }
-    if (summary.rest) {
-        pieData.push({ name: '休息时间', value: summary.rest.hours, itemStyle: { color: '#91cc75' } });
-    }
-    if (summary.other) {
-        pieData.push({ name: '其他时间', value: summary.other.hours, itemStyle: { color: '#fac858' } });
-    }
+    var trendUrl = "/api/v1/analysis/efficiency/period/" + startDate + "/" + endDate;
     
-    if (pieData.length === 0) {
-        renderEmptyPie();
-        return;
-    }
-    
-    var option = {
-        tooltip: {
-            trigger: 'item',
-            formatter: '{a} <br/>{b}: {c}小时 ({d}%)'
-        },
-        legend: {
-            orient: 'vertical',
-            left: 'left',
-            textStyle: { color: '#ccc' }
-        },
-        series: [{
-            name: '时间构成',
-            type: 'pie',
-            radius: ['40%', '70%'],
-            avoidLabelOverlap: false,
-            itemStyle: {
-                borderRadius: 10,
-                borderColor: '#062a44',
-                borderWidth: 2
-            },
-            label: {
-                show: true,
-                formatter: '{b}\n{d}%',
-                color: '#fff'
-            },
-            emphasis: {
-                label: {
-                    show: true,
-                    fontSize: 16,
-                    fontWeight: 'bold'
-                }
-            },
-            data: pieData
-        }]
-    };
-    
-    chart.setOption(option);
-}
-
-function renderEmptyPie() {
-    var chart = echarts.init(document.getElementById('chart_pie'));
-    chart.setOption({
-        title: { text: '暂无时间构成数据', left: 'center', top: 'center', textStyle: { color: '#ccc' } }
+    $.get(trendUrl, function(data) {
+        renderEfficiencyTrend(data);
+        renderFocusFragmentChart(data);
+        renderEfficiencySummary(data);
+        renderEfficiencyDistribution(data);
+        renderEfficiencyDetail(data);
     });
 }
 
-function renderFocusDistribution(sessionAnalysis) {
-    var chart = echarts.init(document.getElementById('chart_focus_dist'));
+function renderEfficiencyTrend(data) {
+    var chart = echarts.init(document.getElementById('chart_efficiency_trend'));
     
-    if (!sessionAnalysis || !sessionAnalysis.focus_distribution) {
-        renderEmptyFocusDist();
+    var dailyEfficiency = data.daily_efficiency || [];
+    
+    if (dailyEfficiency.length === 0) {
+        var option = {
+            title: {
+                text: '暂无数据',
+                x: 'center',
+                y: 'center',
+                textStyle: { color: '#61d2f7', fontSize: 18 }
+            }
+        };
+        chart.setOption(option);
         return;
     }
     
-    var periods = [];
-    var values = [];
+    var dates = [];
+    var scores = [];
+    var focusRatios = [];
+    var fragmentRatios = [];
     
-    for (var i = 0; i < sessionAnalysis.focus_distribution.length; i++) {
-        periods.push(sessionAnalysis.focus_distribution[i].period);
-        values.push(sessionAnalysis.focus_distribution[i].minutes);
+    for (var i = 0; i < dailyEfficiency.length; i++) {
+        var item = dailyEfficiency[i];
+        dates.push(item.date);
+        scores.push(item.efficiency_score);
+        focusRatios.push(item.focus_ratio);
+        fragmentRatios.push(item.fragment_ratio);
     }
     
     var option = {
         tooltip: {
             trigger: 'axis',
-            axisPointer: { type: 'shadow' }
+            formatter: function(params) {
+                var result = params[0].axisValue + '<br/>';
+                for (var i = 0; i < params.length; i++) {
+                    result += params[i].seriesName + ': ' + params[i].data + '<br/>';
+                }
+                return result;
+            }
+        },
+        legend: {
+            data: ['效率评分', '专注占比', '碎片占比'],
+            textStyle: { color: '#ccc' },
+            top: 10
         },
         grid: {
             left: '3%',
             right: '4%',
             bottom: '3%',
+            top: 60,
             containLabel: true
         },
         xAxis: {
             type: 'category',
-            data: periods,
+            boundaryGap: false,
+            data: dates,
             axisLine: { lineStyle: { color: '#ccc' } },
             axisLabel: { color: '#ccc', rotate: 45 }
         },
         yAxis: {
             type: 'value',
-            name: '分钟',
+            name: '百分比',
+            max: 100,
             axisLine: { lineStyle: { color: '#ccc' } },
             axisLabel: { color: '#ccc' }
         },
-        series: [{
-            type: 'bar',
-            data: values,
-            itemStyle: {
-                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                    { offset: 0, color: '#5470c6' },
-                    { offset: 1, color: '#91cc75' }
-                ])
-            }
-        }]
-    };
-    
-    chart.setOption(option);
-}
-
-function renderEmptyFocusDist() {
-    var chart = echarts.init(document.getElementById('chart_focus_dist'));
-    chart.setOption({
-        title: { text: '请选择"单日效率分析"查看专注时段分布', 
-                  left: 'center', top: 'center', 
-                  textStyle: { color: '#ccc', fontSize: 12 } }
-    });
-}
-
-function renderEfficiencyTrend(data) {
-    var chart = echarts.init(document.getElementById('chart_trend'));
-    
-    if (!data.daily_trend || !data.daily_trend.dates || data.daily_trend.dates.length === 0) {
-        chart.setOption({
-            title: { text: '暂无趋势数据', left: 'center', top: 'center', textStyle: { color: '#ccc' } }
-        });
-        return;
-    }
-    
-    var option = {
-        tooltip: {
-            trigger: 'axis'
-        },
-        legend: {
-            data: ['效率评分', '专注占比'],
-            textStyle: { color: '#ccc' }
-        },
-        grid: {
-            left: '3%',
-            right: '4%',
-            bottom: '3%',
-            containLabel: true
-        },
-        xAxis: {
-            type: 'category',
-            data: data.daily_trend.dates,
-            axisLine: { lineStyle: { color: '#ccc' } },
-            axisLabel: { color: '#ccc' }
-        },
-        yAxis: [
-            {
-                type: 'value',
-                name: '评分',
-                min: 0,
-                max: 100,
-                axisLine: { lineStyle: { color: '#ccc' } },
-                axisLabel: { color: '#ccc' }
-            },
-            {
-                type: 'value',
-                name: '占比(%)',
-                min: 0,
-                max: 100,
-                axisLine: { lineStyle: { color: '#ccc' } },
-                axisLabel: { color: '#ccc' }
-            }
-        ],
         series: [
             {
                 name: '效率评分',
                 type: 'line',
+                data: scores,
                 smooth: true,
-                symbol: 'circle',
-                symbolSize: 8,
-                lineStyle: { width: 3, color: '#5470c6' },
+                lineStyle: { color: '#5470c6', width: 3 },
+                itemStyle: { color: '#5470c6' },
                 areaStyle: {
-                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                        { offset: 0, color: 'rgba(84, 112, 198, 0.4)' },
-                        { offset: 1, color: 'rgba(84, 112, 198, 0.1)' }
-                    ])
-                },
-                data: data.daily_trend.efficiency_scores
+                    color: {
+                        type: 'linear',
+                        x: 0, y: 0, x2: 0, y2: 1,
+                        colorStops: [
+                            { offset: 0, color: 'rgba(84, 112, 198, 0.6)' },
+                            { offset: 1, color: 'rgba(84, 112, 198, 0.1)' }
+                        ]
+                    }
+                }
             },
             {
                 name: '专注占比',
                 type: 'line',
+                data: focusRatios,
                 smooth: true,
-                yAxisIndex: 1,
-                symbol: 'circle',
-                symbolSize: 6,
-                lineStyle: { width: 2, color: '#91cc75' },
-                data: data.daily_trend.focus_percents
+                lineStyle: { color: '#91cc75', width: 2 },
+                itemStyle: { color: '#91cc75' }
+            },
+            {
+                name: '碎片占比',
+                type: 'line',
+                data: fragmentRatios,
+                smooth: true,
+                lineStyle: { color: '#ee6666', width: 2 },
+                itemStyle: { color: '#ee6666' }
             }
         ]
     };
@@ -479,120 +189,179 @@ function renderEfficiencyTrend(data) {
     chart.setOption(option);
 }
 
-function renderEfficiencyDetails(data, type) {
-    var detailsDiv = $('#efficiency_details');
-    detailsDiv.empty();
+function renderFocusFragmentChart(data) {
+    var chart = echarts.init(document.getElementById('chart_focus_fragment'));
     
-    var html = '<div class="row">';
+    var periodSummary = data.period_summary || {};
     
-    if (type === 'day') {
-        html += '<div class="col-md-6">';
-        html += '<div class="panel panel-default" style="background-color:transparent;border-color:#444;">';
-        html += '<div class="panel-heading" style="background-color:#062a44;border-color:#444;">';
-        html += '<h4 style="color:#fff;">会话分析</h4></div>';
-        html += '<div class="panel-body" style="color:#ccc;">';
-        
-        if (data.session_analysis) {
-            html += '<p><strong>专注会话数：</strong>' + data.session_analysis.focus_sessions + ' 次</p>';
-            html += '<p><strong>平均专注时长：</strong>' + data.session_analysis.avg_focus_minutes + ' 分钟</p>';
-            html += '<p><strong>碎片会话数：</strong><span style="color:#ee6666;">' + data.session_analysis.fragment_sessions + ' 次</span></p>';
-            html += '<p><strong>长专注会话数：</strong><span style="color:#91cc75;">' + data.session_analysis.long_focus_sessions + ' 次</span></p>';
-        }
-        
-        html += '</div></div></div>';
-        
-        html += '<div class="col-md-6">';
-        html += '<div class="panel panel-default" style="background-color:transparent;border-color:#444;">';
-        html += '<div class="panel-heading" style="background-color:#062a44;border-color:#444;">';
-        html += '<h4 style="color:#fff;">时间详情</h4></div>';
-        html += '<div class="panel-body" style="color:#ccc;">';
-        
-        if (data.total_hours) {
-            html += '<p><strong>总记录时长：</strong>' + data.total_hours + ' 小时</p>';
-        }
-        if (data.focus) {
-            html += '<p><strong>专注时间：</strong>' + data.focus.hours + ' 小时 (' + data.focus.percent + '%)</p>';
-        }
-        if (data.rest) {
-            html += '<p><strong>休息时间：</strong>' + data.rest.hours + ' 小时 (' + data.rest.percent + '%)</p>';
-        }
-        if (data.other) {
-            html += '<p><strong>其他时间：</strong>' + data.other.hours + ' 小时 (' + data.other.percent + '%)</p>';
-        }
-        
-        html += '</div></div></div>';
-        
-    } else {
-        html += '<div class="col-md-4">';
-        html += '<div class="panel panel-default" style="background-color:transparent;border-color:#444;">';
-        html += '<div class="panel-heading" style="background-color:#062a44;border-color:#444;">';
-        html += '<h4 style="color:#fff;">周期概况</h4></div>';
-        html += '<div class="panel-body" style="color:#ccc;">';
-        
-        if (data.start_date) {
-            html += '<p><strong>分析周期：</strong>' + data.start_date + ' 至 ' + data.end_date + '</p>';
-        }
-        if (data.days_analyzed) {
-            html += '<p><strong>分析天数：</strong>' + data.days_analyzed + ' 天</p>';
-        }
-        if (data.summary && data.summary.total_hours) {
-            html += '<p><strong>总记录时长：</strong>' + data.summary.total_hours + ' 小时</p>';
-        }
-        
-        html += '</div></div></div>';
-        
-        html += '<div class="col-md-4">';
-        html += '<div class="panel panel-default" style="background-color:transparent;border-color:#444;">';
-        html += '<div class="panel-heading" style="background-color:#062a44;border-color:#444;">';
-        html += '<h4 style="color:#fff;">效率评分</h4></div>';
-        html += '<div class="panel-body" style="color:#ccc;">';
-        
-        if (data.average_efficiency_score !== undefined) {
-            var scoreColor = data.average_efficiency_score >= 80 ? '#91cc75' : 
-                           data.average_efficiency_score >= 60 ? '#fac858' : '#ee6666';
-            var scoreText = data.average_efficiency_score >= 80 ? '优秀' : 
-                          data.average_efficiency_score >= 60 ? '良好' : '需要提升';
-            
-            html += '<p style="font-size:32px;color:' + scoreColor + ';font-weight:bold;text-align:center;">' + 
-                    data.average_efficiency_score + ' 分</p>';
-            html += '<p style="text-align:center;color:' + scoreColor + ';">' + scoreText + '</p>';
-        }
-        
-        if (data.summary) {
-            html += '<p><strong>专注占比：</strong>' + (data.summary.focus ? data.summary.focus.percent : 0) + '%</p>';
-            html += '<p><strong>休息占比：</strong>' + (data.summary.rest ? data.summary.rest.percent : 0) + '%</p>';
-        }
-        
-        html += '</div></div></div>';
-        
-        html += '<div class="col-md-4">';
-        html += '<div class="panel panel-default" style="background-color:transparent;border-color:#444;">';
-        html += '<div class="panel-heading" style="background-color:#062a44;border-color:#444;">';
-        html += '<h4 style="color:#fff;">改进建议</h4></div>';
-        html += '<div class="panel-body" style="color:#ccc;">';
-        
-        if (data.recommendations && data.recommendations.length > 0) {
-            for (var i = 0; i < data.recommendations.length; i++) {
-                var rec = data.recommendations[i];
-                var recColor = rec.level === 'high' ? '#ee6666' : 
-                              rec.level === 'medium' ? '#fac858' : '#91cc75';
-                html += '<p style="color:' + recColor + ';"><strong>' + rec.title + '：</strong>' + rec.content + '</p>';
+    if (!periodSummary.avg_focus_ratio && !periodSummary.avg_fragment_ratio) {
+        var option = {
+            title: {
+                text: '暂无数据',
+                x: 'center',
+                y: 'center',
+                textStyle: { color: '#61d2f7', fontSize: 18 }
             }
-        } else {
-            html += '<p>暂无建议</p>';
-        }
-        
-        html += '</div></div></div>';
+        };
+        chart.setOption(option);
+        return;
     }
     
-    html += '</div>';
-    detailsDiv.append(html);
+    var option = {
+        tooltip: {
+            trigger: 'item',
+            formatter: '{a} <br/>{b}: {c} ({d}%)'
+        },
+        legend: {
+            orient: 'vertical',
+            left: 'left',
+            textStyle: { color: '#ccc' },
+            top: 20
+        },
+        series: [
+            {
+                name: '时间效率',
+                type: 'pie',
+                radius: ['40%', '70%'],
+                avoidLabelOverlap: false,
+                itemStyle: {
+                    borderRadius: 10,
+                    borderColor: '#fff',
+                    borderWidth: 2
+                },
+                label: {
+                    show: true,
+                    color: '#ccc',
+                    formatter: '{b}: {d}%'
+                },
+                emphasis: {
+                    label: {
+                        show: true,
+                        fontSize: 16,
+                        fontWeight: 'bold'
+                    }
+                },
+                data: [
+                    { value: periodSummary.avg_focus_ratio || 0, name: '专注时间', itemStyle: { color: '#91cc75' } },
+                    { value: periodSummary.avg_fragment_ratio || 0, name: '碎片时间', itemStyle: { color: '#ee6666' } },
+                    { value: 100 - (periodSummary.avg_focus_ratio || 0) - (periodSummary.avg_fragment_ratio || 0), name: '其他时间', itemStyle: { color: '#5470c6' } }
+                ]
+            }
+        ]
+    };
+    
+    chart.setOption(option);
+}
+
+function renderEfficiencySummary(data) {
+    var tbody = $('#efficiency_summary');
+    tbody.empty();
+    
+    var periodSummary = data.period_summary || {};
+    var dailyEfficiency = data.daily_efficiency || [];
+    
+    if (dailyEfficiency.length === 0) {
+        tbody.append('<tr><td colspan="2" style="text-align:center;color:#ccc;">暂无数据</td></tr>');
+        return;
+    }
+    
+    var row1 = $('<tr></tr>');
+    row1.append('<td>分析天数</td>');
+    row1.append('<td>' + dailyEfficiency.length + ' 天</td>');
+    tbody.append(row1);
+    
+    var row2 = $('<tr></tr>');
+    row2.append('<td>平均效率评分</td>');
+    var avgClass = '';
+    if (periodSummary.avg_score >= 80) avgClass = 'text-success';
+    else if (periodSummary.avg_score >= 60) avgClass = 'text-info';
+    else avgClass = 'text-danger';
+    row2.append('<td class="' + avgClass + '">' + round(periodSummary.avg_score, 2) + ' 分</td>');
+    tbody.append(row2);
+    
+    var row3 = $('<tr></tr>');
+    row3.append('<td>最高效率评分</td>');
+    row3.append('<td>' + round(periodSummary.max_score, 2) + ' 分</td>');
+    tbody.append(row3);
+    
+    var row4 = $('<tr></tr>');
+    row4.append('<td>最低效率评分</td>');
+    row4.append('<td>' + round(periodSummary.min_score, 2) + ' 分</td>');
+    tbody.append(row4);
+    
+    var row5 = $('<tr></tr>');
+    row5.append('<td>平均专注占比</td>');
+    row5.append('<td>' + round(periodSummary.avg_focus_ratio, 2) + '%</td>');
+    tbody.append(row5);
+    
+    var row6 = $('<tr></tr>');
+    row6.append('<td>平均碎片占比</td>');
+    row6.append('<td>' + round(periodSummary.avg_fragment_ratio, 2) + '%</td>');
+    tbody.append(row6);
+}
+
+function renderEfficiencyDistribution(data) {
+    var tbody = $('#efficiency_distribution');
+    tbody.empty();
+    
+    var gradeDistribution = data.grade_distribution || {};
+    
+    if (Object.keys(gradeDistribution).length === 0) {
+        tbody.append('<tr><td colspan="2" style="text-align:center;color:#ccc;">暂无数据</td></tr>');
+        return;
+    }
+    
+    var gradeNames = {
+        'excellent': '优秀 (90-100分)',
+        'good': '良好 (80-89分)',
+        'average': '一般 (60-79分)',
+        'poor': '较差 (0-59分)'
+    };
+    
+    for (var grade in gradeDistribution) {
+        var row = $('<tr></tr>');
+        row.append('<td>' + (gradeNames[grade] || grade) + '</td>');
+        row.append('<td>' + gradeDistribution[grade] + ' 天</td>');
+        tbody.append(row);
+    }
+}
+
+function renderEfficiencyDetail(data) {
+    var tbody = $('#efficiency_detail');
+    tbody.empty();
+    
+    var dailyEfficiency = data.daily_efficiency || [];
+    
+    if (dailyEfficiency.length === 0) {
+        tbody.append('<tr><td colspan="4" style="text-align:center;color:#ccc;">暂无数据</td></tr>');
+        return;
+    }
+    
+    for (var i = 0; i < dailyEfficiency.length; i++) {
+        var item = dailyEfficiency[i];
+        var row = $('<tr></tr>');
+        row.append('<td>' + item.date + '</td>');
+        
+        var scoreClass = '';
+        if (item.efficiency_score >= 80) scoreClass = 'text-success';
+        else if (item.efficiency_score >= 60) scoreClass = 'text-info';
+        else scoreClass = 'text-danger';
+        row.append('<td class="' + scoreClass + '">' + round(item.efficiency_score, 2) + '</td>');
+        
+        row.append('<td>' + round(item.focus_ratio, 2) + '%</td>');
+        row.append('<td>' + round(item.fragment_ratio, 2) + '%</td>');
+        tbody.append(row);
+    }
+}
+
+function round(num, decimals) {
+    if (typeof num !== 'number') return 0;
+    return Math.round(num * Math.pow(10, decimals)) / Math.pow(10, decimals);
 }
 
 function signOut() {
     var auth2 = gapi.auth2.getAuthInstance();
     auth2.signOut().then(function () {
-        console.log('User signed out.');
         window.location.href = "/logout";
     });
 }
@@ -607,8 +376,7 @@ $(function() {
     initDate();
     onLoad();
     
-    $('#analysis_type').change(toggleAnalysisType);
-    $('#btn_query').click(queryEfficiency);
+    $('#btn_query').click(queryData);
     
-    queryEfficiency();
+    queryData();
 });

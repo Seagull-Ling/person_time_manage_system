@@ -1,4 +1,4 @@
-var date_now = getNowFormatDate();
+var date_now = getNowFormatDate()
 
 function getNowFormatDate() {
     var date = new Date();
@@ -15,6 +15,14 @@ function getNowFormatDate() {
     return currentdate;
 }
 
+function addDays(dateStr, days) {
+    var d = new Date(dateStr);
+    d.setDate(d.getDate() + days);
+    var month = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + '-' + (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day;
+}
+
 function initDate() {
     var today = new Date();
     var lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate());
@@ -25,8 +33,6 @@ function initDate() {
     
     $('#start_date').val(startDefault);
     $('#end_date').val(date_now);
-    $('#compare1_start').val(startDefault);
-    $('#compare1_end').val(date_now);
     
     var twoMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 2, today.getDate());
     var twoMonthsStart = twoMonthsAgo.getFullYear() + '-' + 
@@ -36,8 +42,19 @@ function initDate() {
     var lastMonthEndStr = lastMonthEnd.getFullYear() + '-' + 
                          String(lastMonthEnd.getMonth() + 1).padStart(2, '0') + '-' + 
                          String(lastMonthEnd.getDate()).padStart(2, '0');
-    $('#compare2_start').val(twoMonthsStart);
-    $('#compare2_end').val(lastMonthEndStr);
+    
+    var compare1Start = addDays(date_now, -14);
+    var compare1End = addDays(date_now, -8);
+    var compare2Start = addDays(date_now, -7);
+    var compare2End = date_now;
+    
+    $('#compare1_start').val(compare1Start);
+    $('#compare1_end').val(compare1End);
+    $('#compare2_start').val(compare2Start);
+    $('#compare2_end').val(compare2End);
+    
+    $('#id_start').text(startDefault);
+    $('#id_end').text(date_now);
     
     $('#start_date').datepicker({dateFormat: 'yy-mm-dd'});
     $('#end_date').datepicker({dateFormat: 'yy-mm-dd'});
@@ -45,6 +62,16 @@ function initDate() {
     $('#compare1_end').datepicker({dateFormat: 'yy-mm-dd'});
     $('#compare2_start').datepicker({dateFormat: 'yy-mm-dd'});
     $('#compare2_end').datepicker({dateFormat: 'yy-mm-dd'});
+}
+
+function clearCharts() {
+    var charts = ["chart_distribution", "chart_pie", "chart_compare"];
+    for (var i = 0; i < charts.length; i++) {
+        var chart = echarts.init(document.getElementById(charts[i]));
+        chart.clear();
+    }
+    $('#table_details').html('');
+    $('#compare_table').html('');
 }
 
 function queryData() {
@@ -57,11 +84,24 @@ function queryData() {
         return;
     }
     
+    $('#id_freq').text(freq === 'day' ? '按天' : freq === 'week' ? '按周' : '按月');
+    $('#id_start').text(startDate);
+    $('#id_end').text(endDate);
+    
+    var freqText = '按天';
+    if (freq === 'week') freqText = '按周';
+    else if (freq === 'month') freqText = '按月';
+    else if (freq === 'year') freqText = '按年';
+    $('#id_freq').text(freqText);
+    
+    clearCharts();
+    
     var url = "/api/v1/analysis/multi-dimension/" + freq + "/" + startDate + "/" + endDate;
     
     $.get(url).done(function(data) {
         renderDistributionChart(data, freq);
         renderPieChart(data);
+        renderDetailTable(data);
     });
 }
 
@@ -92,66 +132,75 @@ function compareData() {
 function renderDistributionChart(data, freq) {
     var chart = echarts.init(document.getElementById('chart_distribution'));
     
-    var periods = [];
-    var categories = {};
-    var seriesData = [];
+    var periods = data.periods || [];
+    var categories = data.categories || [];
+    var chartData = data.data || {};
     
-    for (var period in data) {
-        periods.push(period);
-        var periodData = data[period];
-        
-        if (periodData.categories) {
-            for (var cat in periodData.categories) {
-                if (!categories[cat]) categories[cat] = [];
-                categories[cat].push(periodData.categories[cat].hours);
+    if (periods.length === 0 || categories.length === 0) {
+        var option = {
+            title: {
+                text: '暂无数据',
+                x: 'center',
+                y: 'center',
+                textStyle: { color: '#61d2f7', fontSize: 18 }
             }
-        } else {
-            for (var cat in periodData) {
-                if (!categories[cat]) categories[cat] = [];
-                categories[cat].push(periodData[cat].hours);
-            }
-        }
+        };
+        chart.setOption(option);
+        return;
     }
     
+    var seriesData = [];
     var colors = ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4'];
-    var colorIndex = 0;
     
-    for (var cat in categories) {
-        while (categories[cat].length < periods.length) {
-            categories[cat].push(0);
+    for (var i = 0; i < categories.length; i++) {
+        var cat = categories[i];
+        var values = [];
+        if (chartData[cat]) {
+            for (var j = 0; j < chartData[cat].length; j++) {
+                values.push(chartData[cat][j].hours);
+            }
         }
-        
         seriesData.push({
             name: cat,
             type: 'bar',
             stack: 'total',
             emphasis: { focus: 'series' },
-            data: categories[cat],
-            itemStyle: { color: colors[colorIndex % colors.length] }
+            data: values,
+            itemStyle: { color: colors[i % colors.length] }
         });
-        colorIndex++;
     }
     
     var option = {
         tooltip: {
             trigger: 'axis',
-            axisPointer: { type: 'shadow' }
+            axisPointer: { type: 'shadow' },
+            formatter: function(params) {
+                var result = params[0].axisValue + '<br/>';
+                for (var i = 0; i < params.length; i++) {
+                    if (params[i].data > 0) {
+                        result += params[i].marker + params[i].seriesName + ': ' + params[i].data + ' 小时<br/>';
+                    }
+                }
+                return result;
+            }
         },
         legend: {
-            data: Object.keys(categories),
-            textStyle: { color: '#ccc' }
+            data: categories,
+            textStyle: { color: '#ccc' },
+            top: 10
         },
         grid: {
             left: '3%',
             right: '4%',
             bottom: '3%',
+            top: 60,
             containLabel: true
         },
         xAxis: {
             type: 'category',
             data: periods,
             axisLine: { lineStyle: { color: '#ccc' } },
-            axisLabel: { color: '#ccc' }
+            axisLabel: { color: '#ccc', rotate: 45 }
         },
         yAxis: {
             type: 'value',
@@ -168,35 +217,34 @@ function renderDistributionChart(data, freq) {
 function renderPieChart(data) {
     var chart = echarts.init(document.getElementById('chart_pie'));
     
-    var categoryTotals = {};
+    var total = data.total || {};
+    var categories = data.categories || [];
     
-    for (var period in data) {
-        var periodData = data[period];
-        
-        if (periodData.categories) {
-            for (var cat in periodData.categories) {
-                if (!categoryTotals[cat]) categoryTotals[cat] = 0;
-                categoryTotals[cat] += periodData.categories[cat].hours;
-            }
-        } else {
-            for (var cat in periodData) {
-                if (!categoryTotals[cat]) categoryTotals[cat] = 0;
-                categoryTotals[cat] += periodData[cat].hours;
-            }
+    var pieData = [];
+    for (var i = 0; i < categories.length; i++) {
+        var cat = categories[i];
+        if (total[cat]) {
+            pieData.push({
+                name: cat,
+                value: total[cat].hours
+            });
         }
     }
     
-    var pieData = [];
-    for (var cat in categoryTotals) {
-        pieData.push({
-            name: cat,
-            value: Math.round(categoryTotals[cat] * 100) / 100
-        });
+    if (pieData.length === 0) {
+        var option = {
+            title: {
+                text: '暂无数据',
+                x: 'center',
+                y: 'center',
+                textStyle: { color: '#61d2f7', fontSize: 18 }
+            }
+        };
+        chart.setOption(option);
+        return;
     }
     
-    if (pieData.length === 0) {
-        pieData = [{ name: '暂无数据', value: 1 }];
-    }
+    var colors = ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4'];
     
     var option = {
         tooltip: {
@@ -208,11 +256,13 @@ function renderPieChart(data) {
             left: 'left',
             textStyle: { color: '#ccc' }
         },
+        color: colors,
         series: [
             {
                 name: '时间分布',
                 type: 'pie',
                 radius: ['40%', '70%'],
+                center: ['55%', '50%'],
                 avoidLabelOverlap: false,
                 itemStyle: {
                     borderRadius: 10,
@@ -239,17 +289,55 @@ function renderPieChart(data) {
     chart.setOption(option);
 }
 
+function renderDetailTable(data) {
+    var tbody = $('#table_details');
+    tbody.empty();
+    
+    var total = data.total || {};
+    var categories = data.categories || [];
+    
+    if (categories.length === 0) {
+        tbody.append('<tr><td colspan="4" style="text-align:center;color:#ccc;">暂无数据</td></tr>');
+        return;
+    }
+    
+    for (var i = 0; i < categories.length; i++) {
+        var cat = categories[i];
+        var item = total[cat] || { minutes: 0, hours: 0, count: 0 };
+        var row = $('<tr></tr>');
+        row.append('<td>' + cat + '</td>');
+        row.append('<td>' + item.minutes + '</td>');
+        row.append('<td>' + item.hours + '</td>');
+        row.append('<td>' + item.count + '</td>');
+        tbody.append(row);
+    }
+}
+
 function renderCompareChart(data) {
     var chart = echarts.init(document.getElementById('chart_compare'));
     
     var summary = data.summary || {};
-    var categories = Object.keys(summary);
+    var categories = data.categories || [];
+    
+    if (categories.length === 0) {
+        var option = {
+            title: {
+                text: '暂无对比数据',
+                x: 'center',
+                y: 'center',
+                textStyle: { color: '#61d2f7', fontSize: 18 }
+            }
+        };
+        chart.setOption(option);
+        return;
+    }
     
     var period1Data = [];
     var period2Data = [];
     
-    for (var cat of categories) {
-        var item = summary[cat];
+    for (var i = 0; i < categories.length; i++) {
+        var cat = categories[i];
+        var item = summary[cat] || { period1_hours: 0, period2_hours: 0 };
         period1Data.push(item.period1_hours);
         period2Data.push(item.period2_hours);
     }
@@ -305,22 +393,29 @@ function renderCompareTable(data) {
     tbody.empty();
     
     var summary = data.summary || {};
-    var categories = Object.keys(summary);
+    var categories = data.categories || [];
     
     if (categories.length === 0) {
         tbody.append('<tr><td colspan="5" style="text-align:center;color:#ccc;">暂无对比数据</td></tr>');
         return;
     }
     
-    for (var cat of categories) {
-        var item = summary[cat];
+    for (var i = 0; i < categories.length; i++) {
+        var cat = categories[i];
+        var item = summary[cat] || { 
+            period1_hours: 0, 
+            period2_hours: 0, 
+            change_minutes: 0, 
+            change_percent: 0 
+        };
+        
         var changeClass = item.change_percent > 0 ? 'text-success' : item.change_percent < 0 ? 'text-danger' : '';
         var changeSign = item.change_percent > 0 ? '+' : '';
         
         var row = $('<tr></tr>');
         row.append('<td>' + cat + '</td>');
-        row.append('<td>' + item.period1_minutes + '</td>');
-        row.append('<td>' + item.period2_minutes + '</td>');
+        row.append('<td>' + item.period1_hours + '</td>');
+        row.append('<td>' + item.period2_hours + '</td>');
         row.append('<td class="' + changeClass + '">' + changeSign + item.change_minutes + '</td>');
         row.append('<td class="' + changeClass + '">' + changeSign + item.change_percent + '%</td>');
         tbody.append(row);
@@ -330,7 +425,6 @@ function renderCompareTable(data) {
 function signOut() {
     var auth2 = gapi.auth2.getAuthInstance();
     auth2.signOut().then(function () {
-        console.log('User signed out.');
         window.location.href = "/logout";
     });
 }
@@ -344,6 +438,27 @@ function onLoad() {
 $(function() {
     initDate();
     onLoad();
+    
+    $('#freq_select').change(function() {
+        var freq = $(this).val();
+        var today = new Date();
+        var startDate = null;
+        
+        if (freq === 'day') {
+            startDate = addDays(date_now, -7);
+        } else if (freq === 'week') {
+            startDate = addDays(date_now, -28);
+        } else if (freq === 'month') {
+            startDate = addDays(date_now, -90);
+        } else {
+            startDate = addDays(date_now, -365);
+        }
+        
+        $('#start_date').val(startDate);
+        $('#end_date').val(date_now);
+        $('#id_start').text(startDate);
+        $('#id_end').text(date_now);
+    });
     
     $('#btn_query').click(queryData);
     $('#btn_compare').click(compareData);
