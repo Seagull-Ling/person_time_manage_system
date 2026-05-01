@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="google-signin-client_id"
+      content="391935852788-6vv1p6vc385smv2dhkldf86nql7de6ol.apps.googleusercontent.com">
+    <title>多维度时间分析 - 个人时间管理系统</title>
+    <link rel="shortcut icon" href="./favicon.ico">
+    <link rel="stylesheet" href="/static/styles/common.css">
+    <link rel="stylesheet" type="text/css" href="/static/styles/bootstrap.min.css" />
+    <link rel="stylesheet" type="text/css" href="/static/styles/zzsc.css">
+    <link rel="stylesheet" href="/static/styles/dcalendar.picker.css"/>
+    <link rel="stylesheet" href="/static/styles/jquery-ui.css"/>
+    <script src="https://apis.google.com/js/platform.js?onload=onLoad" async defer></script>
+
+    <script src="/static/scripts/Plugin/laydate/laydate.js"></script>
+    <script src="/static/scripts/Plugin/jquery.min.js"></script>
+    <script src="/static/scripts/Plugin/jquery-ui.min.js"></script>
+    <script src="/static/scripts/Plugin/echarts.min.js"></script>
+    <script src="/static/scripts/echarts_init.js"></script>
+    <script src="/static/scripts/socket.io.min.js"></script>
+    <script src="/static/scripts/analysis.js"></script>
+
+</head>
+<body>
+<header class="header left">
+    <div class="left nav">
+        <ul>
+            <li><i class="nav_1"></i><a href="/weeksum">每周概况</a> </li>
+            <li><i class="nav_2"></i><a href="/monthlySum">每月概况</a> </li>
+            <li><i class="nav_2"></i><a href="/yearlySum">每年概况</a> </li>
+            <li class="nav_active"><i class="nav_1"></i><a href="/analysis">多维度分析</a> </li>
+            <li><i class="nav_2"></i><a href="/trend">趋势分析</a> </li>
+            <li><i class="nav_2"></i><a href="/efficiency">效率评估</a> </li>
+            <li><i class="nav_2"></i><a href="/report">报告生成</a> </li>
+        </ul>
+    </div>
+    <div class="header_center left" style="position:relative">
+        <h2><strong>{{user_name}}--多维度时间分析</strong></h2>
+    </div>
+    <div class="right nav text_right">
+        <ul>
+            <li class="nav_active"><i class="nav_1"></i><a href="https://calendar.google.com/calendar/r?tab=wc">记录时间</a> </li>
+            <li class="nav_active"><i class="nav_1"></i><a href="javascript:void(0);" onclick="signOut();">退出系统</a> </li>
+        </ul>
+    </div>
+</header>
+
+<div class="con left">
+    <div class="con_div">
+        <div class="con_div_text left">
+            <div class="con_div_text01 left">
+                <label>时间维度：</label>
+                <select id="freq_select" class="form-control" style="width:120px;display:inline;">
+                    <option value="day">按天</option>
+                    <option value="week" selected>按周</option>
+                    <option value="month">按月</option>
+                    <option value="year">按年</option>
+                </select>
+            </div>
+            <div class="con_div_text01 left">
+                <label>开始日期：</label>
+                <input type="text" id="start_date" class="form-control" style="width:120px;display:inline;">
+            </div>
+            <div class="con_div_text01 left">
+                <label>结束日期：</label>
+                <input type="text" id="end_date" class="form-control" style="width:120px;display:inline;">
+            </div>
+            <div class="con_div_text01 left">
+                <button id="btn_query" class="btn btn-primary">查询</button>
+            </div>
+        </div>
+        <div class="con_div_text left">
+            <hr/>
+            <h4>对比分析</h4>
+            <div class="con_div_text01 left">
+                <label>对比周期1：</label>
+                <input type="text" id="compare1_start" class="form-control" style="width:100px;display:inline;">
+                <label>至</label>
+                <input type="text" id="compare1_end" class="form-control" style="width:100px;display:inline;">
+            </div>
+            <div class="con_div_text01 left">
+                <label>对比周期2：</label>
+                <input type="text" id="compare2_start" class="form-control" style="width:100px;display:inline;">
+                <label>至</label>
+                <input type="text" id="compare2_end" class="form-control" style="width:100px;display:inline;">
+            </div>
+            <div class="con_div_text01 left">
+                <button id="btn_compare" class="btn btn-success">对比分析</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="div_any">
+        <div class="left div_any01" style="width:48%;">
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_0.png">时间分布堆叠图</div>
+                <div id="chart_distribution" style="width:100%;height:400px;"></div>
+            </div>
+        </div>
+        <div class="right div_any01" style="width:48%;">
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_3.png">各类时间占比</div>
+                <div id="chart_pie" style="width:100%;height:400px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="div_any" style="margin-top:20px;">
+        <div class="div_any_child">
+            <div class="div_any_title"><img src="/static/images/title_1.png">对比分析结果</div>
+            <div id="chart_compare" style="width:100%;height:400px;"></div>
+        </div>
+    </div>
+
+    <div class="div_any" style="margin-top:20px;">
+        <div class="div_any_child">
+            <div class="div_any_title"><img src="/static/images/title_4.png">对比分析详情</div>
+            <div class="table_p" style="height: 300px;margin-top: 20px;">
+                  <table class="table table-striped">
+                      <thead><tr>
+                          <th>类别</th>
+                          <th>周期1(分钟)</th>
+                          <th>周期2(分钟)</th>
+                          <th>变化(分钟)</th>
+                          <th>变化率</th>
+                      </tr>
+                      </thead>
+                      <tbody id="compare_table">
+                      </tbody>
+                 </table>
+             </div>
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+
+    window.onresize=function(){
+    setTimeout(function(){
+
+        var ids = ["chart_distribution", "chart_pie", "chart_compare"]
+        for (var i=0;i<ids.length;i++)
+        {
+            myChart = echarts.init(document.getElementById(ids[i]))
+            myChart.resize();
+        }
+    }, 50)
+}
+</script>
+</body>
+</html>

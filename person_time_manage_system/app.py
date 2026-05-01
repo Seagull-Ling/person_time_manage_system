@@ -87,6 +87,30 @@ def userinfo():
     return render_template("userinfo.html", user_name=current_user.user_name)
 
 
+@app.route("/analysis", methods=["GET"])
+@login_required
+def analysis():
+    return render_template("analysis.html", user_name=current_user.user_name)
+
+
+@app.route("/trend", methods=["GET"])
+@login_required
+def trend():
+    return render_template("trend.html", user_name=current_user.user_name)
+
+
+@app.route("/efficiency", methods=["GET"])
+@login_required
+def efficiency():
+    return render_template("efficiency.html", user_name=current_user.user_name)
+
+
+@app.route("/report", methods=["GET"])
+@login_required
+def report():
+    return render_template("report.html", user_name=current_user.user_name)
+
+
 @app.errorhandler(404)
 def page_not_found(e):
     return render_template('404.html'), 404
@@ -94,5 +118,5 @@ def page_not_found(e):
 
 if __name__ == "__main__":
     BussinessLogic.start()
-    print("open by chrome.  http://127.0.0.1:9001.  login in by default user:  admin admin")
-    socketio.run(app, debug=False,host="0.0.0.0", port=9001)
+    print("open by chrome.  http://127.0.0.1:9002.  login in by default user:  admin admin")
+    socketio.run(app, debug=False,host="0.0.0.0", port=9002)
