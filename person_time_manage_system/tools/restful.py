@@ -22,6 +22,7 @@ from tools import SqlTools
 from tools import BussinessLogic
 from tools import DateTools
 from tools import GoogleAuth
+from tools.AnalysisTools import MultiDimensionAnalysis, TrendAnalysis, EfficiencyAnalysis, ReportGenerator
 
 
 app = Flask(__name__, static_folder='../static', template_folder="../static/html")
@@ -249,3 +250,130 @@ class WebResultFetcher(Namespace):
 
 
 socketio.on_namespace(WebResultFetcher('/update'))
+
+
+@app.route("/api/v1/analysis/multi-dimension/<freq>/<start_date>/<end_date>", methods=["GET"])
+@login_required
+def multi_dimension_analysis(freq, start_date, end_date):
+    """
+    多维度时间分析
+    :param freq: 时间频率 day, week, month, year
+    :param start_date: 开始日期
+    :param end_date: 结束日期
+    :return:
+    """
+    t_user = SqlTools.fetch_user_info(current_user.user_name)
+    analysis = MultiDimensionAnalysis(t_user.id)
+    result = analysis.get_time_distribution(start_date, end_date, freq)
+    return jsonify(result)
+
+
+@app.route("/api/v1/analysis/compare", methods=["GET"])
+@login_required
+def compare_analysis():
+    """
+    对比分析两个时间段
+    参数: period1_start, period1_end, period2_start, period2_end, freq
+    """
+    period1_start = request.args.get('period1_start')
+    period1_end = request.args.get('period1_end')
+    period2_start = request.args.get('period2_start')
+    period2_end = request.args.get('period2_end')
+    freq = request.args.get('freq', 'day')
+    
+    t_user = SqlTools.fetch_user_info(current_user.user_name)
+    analysis = MultiDimensionAnalysis(t_user.id)
+    result = analysis.compare_periods(
+        period1_start, period1_end,
+        period2_start, period2_end,
+        freq
+    )
+    return jsonify(result)
+
+
+@app.route("/api/v1/analysis/trend/category/<category>/<freq>/<start_date>/<end_date>", methods=["GET"])
+@login_required
+def category_trend(category, freq, start_date, end_date):
+    """
+    获取某一类别的时间趋势
+    :param category: 类别名称
+    :param freq: 时间频率 week, month, year
+    :param start_date: 开始日期
+    :param end_date: 结束日期
+    """
+    t_user = SqlTools.fetch_user_info(current_user.user_name)
+    analysis = TrendAnalysis(t_user.id)
+    result = analysis.get_category_trend(category, start_date, end_date, freq)
+    return jsonify(result)
+
+
+@app.route("/api/v1/analysis/trend/all/<freq>/<start_date>/<end_date>", methods=["GET"])
+@login_required
+def all_categories_trend(freq, start_date, end_date):
+    """
+    获取所有类别的时间趋势
+    """
+    t_user = SqlTools.fetch_user_info(current_user.user_name)
+    analysis = TrendAnalysis(t_user.id)
+    result = analysis.get_all_categories_trend(start_date, end_date, freq)
+    return jsonify(result)
+
+
+@app.route("/api/v1/analysis/trend/comparison/<freq>/<start_date>/<end_date>", methods=["GET"])
+@login_required
+def comparison_trend(freq, start_date, end_date):
+    """
+    获取各类别对比的趋势数据（堆叠图）
+    """
+    t_user = SqlTools.fetch_user_info(current_user.user_name)
+    analysis = TrendAnalysis(t_user.id)
+    result = analysis.get_category_comparison_trend(start_date, end_date, freq)
+    return jsonify(result)
+
+
+@app.route("/api/v1/analysis/efficiency/daily/<date_str>", methods=["GET"])
+@login_required
+def daily_efficiency(date_str):
+    """
+    获取某一天的时间效率评估
+    """
+    t_user = SqlTools.fetch_user_info(current_user.user_name)
+    analysis = EfficiencyAnalysis(t_user.id)
+    result = analysis.calculate_daily_efficiency(date_str)
+    return jsonify(result)
+
+
+@app.route("/api/v1/analysis/efficiency/period/<start_date>/<end_date>", methods=["GET"])
+@login_required
+def period_efficiency(start_date, end_date):
+    """
+    获取一段时间的时间效率评估趋势
+    """
+    t_user = SqlTools.fetch_user_info(current_user.user_name)
+    analysis = EfficiencyAnalysis(t_user.id)
+    result = analysis.calculate_period_efficiency(start_date, end_date)
+    return jsonify(result)
+
+
+@app.route("/api/v1/report/weekly/<week_start_date>", methods=["GET"])
+@login_required
+def weekly_report(week_start_date):
+    """
+    生成周报告
+    """
+    t_user = SqlTools.fetch_user_info(current_user.user_name)
+    generator = ReportGenerator(t_user.id)
+    result = generator.generate_weekly_report(week_start_date)
+    return jsonify(result)
+
+
+@app.route("/api/v1/report/monthly/<month_str>", methods=["GET"])
+@login_required
+def monthly_report(month_str):
+    """
+    生成月报告
+    """
+    t_user = SqlTools.fetch_user_info(current_user.user_name)
+    generator = ReportGenerator(t_user.id)
+    result = generator.generate_monthly_report(month_str)
+    return jsonify(result)

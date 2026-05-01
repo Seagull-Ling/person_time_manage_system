@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="google-signin-client_id"
+      content="391935852788-6vv1p6vc385smv2dhkldf86nql7de6ol.apps.googleusercontent.com">
+    <title>效率评估 - 个人时间管理系统</title>
+    <link rel="shortcut icon" href="./favicon.ico">
+    <link rel="stylesheet" href="/static/styles/common.css">
+    <link rel="stylesheet" type="text/css" href="/static/styles/bootstrap.min.css" />
+    <link rel="stylesheet" type="text/css" href="/static/styles/zzsc.css">
+    <link rel="stylesheet" href="/static/styles/dcalendar.picker.css"/>
+    <link rel="stylesheet" href="/static/styles/jquery-ui.css"/>
+    <script src="https://apis.google.com/js/platform.js?onload=onLoad" async defer></script>
+
+    <script src="/static/scripts/Plugin/laydate/laydate.js"></script>
+    <script src="/static/scripts/Plugin/jquery.min.js"></script>
+    <script src="/static/scripts/Plugin/jquery-ui.min.js"></script>
+    <script src="/static/scripts/Plugin/echarts.min.js"></script>
+    <script src="/static/scripts/echarts_init.js"></script>
+    <script src="/static/scripts/socket.io.min.js"></script>
+    <script src="/static/scripts/efficiency.js"></script>
+
+</head>
+<body>
+<header class="header left">
+    <div class="left nav">
+        <ul>
+            <li><i class="nav_1"></i><a href="/weeksum">每周概况</a> </li>
+            <li><i class="nav_2"></i><a href="/monthlySum">每月概况</a> </li>
+            <li><i class="nav_3"></i><a href="/yearlySum">每年概况</a> </li>
+            <li><i class="nav_1"></i><a href="/analysis">多维度分析</a> </li>
+            <li><i class="nav_2"></i><a href="/trend">趋势分析</a> </li>
+            <li class="nav_active"><i class="nav_2"></i><a href="/efficiency">效率评估</a> </li>
+            <li><i class="nav_2"></i><a href="/report">报告生成</a> </li>
+        </ul>
+    </div>
+    <div class="header_center left" style="position:relative">
+        <h2><strong>{{user_name}}--时间效率评估</strong></h2>
+    </div>
+    <div class="right nav text_right">
+        <ul>
+            <li class="nav_active"><i class="nav_1"></i><a href="https://calendar.google.com/calendar/r?tab=wc">记录时间</a> </li>
+            <li class="nav_active"><i class="nav_1"></i><a href="javascript:void(0);" onclick="signOut();">退出系统</a> </li>
+        </ul>
+    </div>
+</header>
+
+<div class="con left">
+    <div class="con_div">
+        <div class="con_div_text left">
+            <div class="con_div_text01 left">
+                <img src="/static/images/info_7.png" class="left text01_img"/>
+                <div class="left text01_div">
+                    <p>开始日期</p>
+                    <p id="id_start" class="org">--</p>
+                </div>
+            </div>
+            <div class="con_div_text01 right">
+                <img src="/static/images/info_8.png" class="left text01_img"/>
+                <div class="left text01_div">
+                    <p>结束日期</p>
+                    <p id="id_end" class="org">--</p>
+                </div>
+            </div>
+        </div>
+        <div class="con_div_text left" style="background-color: #04425f; padding: 10px;">
+            <div style="margin-left: 2%;">
+                <label style="color:#fff; margin-right: 10px;">开始:</label>
+                <input type="text" id="start_date" style="width:100px; padding: 3px;">
+                <label style="color:#fff; margin-left: 20px; margin-right: 10px;">结束:</label>
+                <input type="text" id="end_date" style="width:100px; padding: 3px;">
+                <button id="btn_query" style="margin-left: 20px; padding: 3px 15px; background-color: #4b8df8; color: #fff; border: none; cursor: pointer;">查询</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="div_any">
+        <div class="div_any02 left">
+            <div class="div_any_child div_height">
+                <div class="div_any_title any_title_width"><img src="/static/images/title_0.png">效率评分趋势</div>
+                <div id="chart_efficiency_trend" style="width:97.5%;height:95%;display: inline-block;padding-left: 1.25%;padding-top:2.2%"></div>
+            </div>
+        </div>
+        <div class="right div_any01">
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_3.png">效率概况</div>
+                <div class="table_p" style="height: 96%;margin-top: 20px;">
+                      <table>
+                          <thead><tr>
+                              <th>指标</th>
+                              <th>数值</th>
+                          </tr>
+                          </thead>
+                          <tbody id="efficiency_summary">
+                          </tbody>
+                     </table>
+                 </div>
+            </div>
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_3.png">效率等级分布</div>
+                <div class="table_p" style="height: 96%;margin-top: 20px;">
+                      <table>
+                          <thead><tr>
+                              <th>等级</th>
+                              <th>天数</th>
+                          </tr>
+                          </thead>
+                          <tbody id="efficiency_distribution">
+                          </tbody>
+                     </table>
+                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="div_any">
+        <div class="left div_any01">
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_5.png">专注vs碎片时间</div>
+                <div id="chart_focus_fragment" style="width:97.5%;height:95%;display: inline-block;padding-left: 1.25%;padding-top:2.2%"></div>
+            </div>
+        </div>
+        <div class="div_any02 left">
+            <div class="div_any_child div_height">
+                <div class="div_any_title any_title_width"><img src="/static/images/title_6.png">每日详情</div>
+                <div class="table_p" style="height: 96%;margin-top: 20px;overflow-y: scroll;">
+                      <table>
+                          <thead><tr>
+                              <th>日期</th>
+                              <th>效率评分</th>
+                              <th>专注占比</th>
+                              <th>碎片占比</th>
+                          </tr>
+                          </thead>
+                          <tbody id="efficiency_detail">
+                          </tbody>
+                     </table>
+                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+
+    window.onresize=function(){
+    setTimeout(function(){
+
+        var ids = ["chart_efficiency_trend", "chart_focus_fragment"]
+        for (var i=0;i<ids.length;i++)
+        {
+            myChart = echarts.init(document.getElementById(ids[i]))
+            myChart.resize();
+        }
+    }, 50)
+}
+</script>
+</body>
+</html>
