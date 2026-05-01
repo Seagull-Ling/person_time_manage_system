@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="google-signin-client_id"
+      content="391935852788-6vv1p6vc385smv2dhkldf86nql7de6ol.apps.googleusercontent.com">
+    <title>自动报告生成 - 个人时间管理系统</title>
+    <link rel="shortcut icon" href="./favicon.ico">
+    <link rel="stylesheet" href="/static/styles/common.css">
+    <link rel="stylesheet" type="text/css" href="/static/styles/bootstrap.min.css" />
+    <link rel="stylesheet" type="text/css" href="/static/styles/zzsc.css">
+    <link rel="stylesheet" href="/static/styles/dcalendar.picker.css"/>
+    <link rel="stylesheet" href="/static/styles/jquery-ui.css"/>
+    <script src="https://apis.google.com/js/platform.js?onload=onLoad" async defer></script>
+
+    <script src="/static/scripts/Plugin/laydate/laydate.js"></script>
+    <script src="/static/scripts/Plugin/jquery.min.js"></script>
+    <script src="/static/scripts/Plugin/jquery-ui.min.js"></script>
+    <script src="/static/scripts/Plugin/echarts.min.js"></script>
+    <script src="/static/scripts/echarts_init.js"></script>
+    <script src="/static/scripts/socket.io.min.js"></script>
+    <script src="/static/scripts/report.js"></script>
+
+</head>
+<body>
+<header class="header left">
+    <div class="left nav">
+        <ul>
+            <li><i class="nav_1"></i><a href="/weeksum">每周概况</a> </li>
+            <li><i class="nav_2"></i><a href="/monthlySum">每月概况</a> </li>
+            <li><i class="nav_2"></i><a href="/yearlySum">每年概况</a> </li>
+            <li><i class="nav_1"></i><a href="/analysis">多维度分析</a> </li>
+            <li><i class="nav_2"></i><a href="/trend">趋势分析</a> </li>
+            <li><i class="nav_2"></i><a href="/efficiency">效率评估</a> </li>
+            <li class="nav_active"><i class="nav_2"></i><a href="/report">报告生成</a> </li>
+        </ul>
+    </div>
+    <div class="header_center left" style="position:relative">
+        <h2><strong>{{user_name}}--时间使用报告</strong></h2>
+    </div>
+    <div class="right nav text_right">
+        <ul>
+            <li class="nav_active"><i class="nav_1"></i><a href="https://calendar.google.com/calendar/r?tab=wc">记录时间</a> </li>
+            <li class="nav_active"><i class="nav_1"></i><a href="javascript:void(0);" onclick="signOut();">退出系统</a> </li>
+        </ul>
+    </div>
+</header>
+
+<div class="con left">
+    <div class="con_div">
+        <div class="con_div_text left">
+            <div class="con_div_text01 left">
+                <label>报告类型：</label>
+                <select id="report_type" class="form-control" style="width:120px;display:inline;">
+                    <option value="weekly">周报告</option>
+                    <option value="monthly">月报告</option>
+                </select>
+            </div>
+            <div class="con_div_text01 left">
+                <label>选择周期：</label>
+                <input type="text" id="report_date" class="form-control" style="width:120px;display:inline;">
+            </div>
+            <div class="con_div_text01 left">
+                <button id="btn_generate" class="btn btn-primary">生成报告</button>
+            </div>
+            <div class="con_div_text01 left">
+                <button id="btn_export" class="btn btn-success">打印报告</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="report_content" style="padding:20px;background-color:#062a44;">
+        <div id="loading_indicator" style="text-align:center;padding:50px;color:#ccc;">
+            <h3>请选择周期并点击"生成报告"按钮</h3>
+        </div>
+    </div>
+</div>
+
+<div id="print_area" style="display:none;background-color:#fff;padding:40px;">
+</div>
+
+<script type="text/javascript">
+
+    window.onresize=function(){
+    setTimeout(function(){
+
+        var ids = ["chart_time_dist", "chart_compare", "chart_trend"]
+        for (var i=0;i<ids.length;i++)
+        {
+            var chart = echarts.getInstanceByDom(document.getElementById(ids[i]));
+            if (chart) chart.resize();
+        }
+    }, 50)
+}
+</script>
+</body>
+</html>

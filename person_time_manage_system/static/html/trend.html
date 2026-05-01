@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="google-signin-client_id"
+      content="391935852788-6vv1p6vc385smv2dhkldf86nql7de6ol.apps.googleusercontent.com">
+    <title>时间趋势分析 - 个人时间管理系统</title>
+    <link rel="shortcut icon" href="./favicon.ico">
+    <link rel="stylesheet" href="/static/styles/common.css">
+    <link rel="stylesheet" type="text/css" href="/static/styles/bootstrap.min.css" />
+    <link rel="stylesheet" type="text/css" href="/static/styles/zzsc.css">
+    <link rel="stylesheet" href="/static/styles/dcalendar.picker.css"/>
+    <link rel="stylesheet" href="/static/styles/jquery-ui.css"/>
+    <script src="https://apis.google.com/js/platform.js?onload=onLoad" async defer></script>
+
+    <script src="/static/scripts/Plugin/laydate/laydate.js"></script>
+    <script src="/static/scripts/Plugin/jquery.min.js"></script>
+    <script src="/static/scripts/Plugin/jquery-ui.min.js"></script>
+    <script src="/static/scripts/Plugin/echarts.min.js"></script>
+    <script src="/static/scripts/echarts_init.js"></script>
+    <script src="/static/scripts/socket.io.min.js"></script>
+    <script src="/static/scripts/trend.js"></script>
+
+</head>
+<body>
+<header class="header left">
+    <div class="left nav">
+        <ul>
+            <li><i class="nav_1"></i><a href="/weeksum">每周概况</a> </li>
+            <li><i class="nav_2"></i><a href="/monthlySum">每月概况</a> </li>
+            <li><i class="nav_2"></i><a href="/yearlySum">每年概况</a> </li>
+            <li><i class="nav_1"></i><a href="/analysis">多维度分析</a> </li>
+            <li class="nav_active"><i class="nav_2"></i><a href="/trend">趋势分析</a> </li>
+            <li><i class="nav_2"></i><a href="/efficiency">效率评估</a> </li>
+            <li><i class="nav_2"></i><a href="/report">报告生成</a> </li>
+        </ul>
+    </div>
+    <div class="header_center left" style="position:relative">
+        <h2><strong>{{user_name}}--时间趋势分析</strong></h2>
+    </div>
+    <div class="right nav text_right">
+        <ul>
+            <li class="nav_active"><i class="nav_1"></i><a href="https://calendar.google.com/calendar/r?tab=wc">记录时间</a> </li>
+            <li class="nav_active"><i class="nav_1"></i><a href="javascript:void(0);" onclick="signOut();">退出系统</a> </li>
+        </ul>
+    </div>
+</header>
+
+<div class="con left">
+    <div class="con_div">
+        <div class="con_div_text left">
+            <div class="con_div_text01 left">
+                <label>时间粒度：</label>
+                <select id="freq_select" class="form-control" style="width:120px;display:inline;">
+                    <option value="week">按周</option>
+                    <option value="month" selected>按月</option>
+                    <option value="year">按年</option>
+                </select>
+            </div>
+            <div class="con_div_text01 left">
+                <label>分析类别：</label>
+                <select id="category_select" class="form-control" style="width:120px;display:inline;">
+                    <option value="all">所有类别</option>
+                    <option value="学习">学习</option>
+                    <option value="工作">工作</option>
+                    <option value="睡觉">睡觉</option>
+                    <option value="运动">运动</option>
+                    <option value="娱乐">娱乐</option>
+                    <option value="杂">其他</option>
+                </select>
+            </div>
+            <div class="con_div_text01 left">
+                <label>开始日期：</label>
+                <input type="text" id="start_date" class="form-control" style="width:120px;display:inline;">
+            </div>
+            <div class="con_div_text01 left">
+                <label>结束日期：</label>
+                <input type="text" id="end_date" class="form-control" style="width:120px;display:inline;">
+            </div>
+            <div class="con_div_text01 left">
+                <button id="btn_query" class="btn btn-primary">查询趋势</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="div_any">
+        <div class="div_any_child">
+            <div class="div_any_title"><img src="/static/images/title_1.png">类别时间趋势</div>
+            <div id="chart_trend" style="width:100%;height:450px;"></div>
+        </div>
+    </div>
+
+    <div class="div_any" style="margin-top:20px;">
+        <div class="left div_any01" style="width:48%;">
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_2.png">类别堆叠趋势</div>
+                <div id="chart_stack" style="width:100%;height:400px;"></div>
+            </div>
+        </div>
+        <div class="right div_any01" style="width:48%;">
+            <div class="div_any_child">
+                <div class="div_any_title"><img src="/static/images/title_3.png">趋势分析摘要</div>
+                <div id="trend_summary" style="padding:20px;">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+
+    window.onresize=function(){
+    setTimeout(function(){
+
+        var ids = ["chart_trend", "chart_stack"]
+        for (var i=0;i<ids.length;i++)
+        {
+            myChart = echarts.init(document.getElementById(ids[i]))
+            myChart.resize();
+        }
+    }, 50)
+}
+</script>
+</body>
+</html>
