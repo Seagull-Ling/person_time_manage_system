@@ -7,7 +7,7 @@
 
 import sys
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, 
                              QLabel, QPushButton, QDateEdit, QGroupBox,
@@ -289,7 +289,7 @@ class MonthlyView(QWidget):
                     day_data['total'] = day_df['during'].sum() / 60
                 
                 daily_data.append(day_data)
-                current += datetime.timedelta(days=1)
+                current += timedelta(days=1)
             
             # 填充表格
             self.daily_table.setRowCount(len(daily_data))
