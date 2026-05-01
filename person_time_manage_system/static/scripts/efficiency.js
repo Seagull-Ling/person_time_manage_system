@@ -360,21 +360,11 @@ function round(num, decimals) {
 }
 
 function signOut() {
-    var auth2 = gapi.auth2.getAuthInstance();
-    auth2.signOut().then(function () {
-        window.location.href = "/logout";
-    });
-}
-
-function onLoad() {
-    gapi.load('auth2', function() {
-        gapi.auth2.init();
-    });
+    window.location.href = "/logout";
 }
 
 $(function() {
     initDate();
-    onLoad();
     
     $('#btn_query').click(queryData);
     

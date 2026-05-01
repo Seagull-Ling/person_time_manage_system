@@ -412,21 +412,11 @@ function printReport() {
 }
 
 function signOut() {
-    var auth2 = gapi.auth2.getAuthInstance();
-    auth2.signOut().then(function () {
-        window.location.href = "/logout";
-    });
-}
-
-function onLoad() {
-    gapi.load('auth2', function() {
-        gapi.auth2.init();
-    });
+    window.location.href = "/logout";
 }
 
 $(function() {
     initDate();
-    onLoad();
     
     $('#btn_generate').click(generateReport);
     $('#btn_print').click(printReport);
